@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AppTitle" xml:space="preserve"><value>GymAnnouncer</value></data>
+  <data name="NavDashboard" xml:space="preserve"><value>Dashboard</value></data>
+  <data name="NavAnnouncements" xml:space="preserve"><value>Announcements</value></data>
+  <data name="NavAudio" xml:space="preserve"><value>Audio Settings</value></data>
+  <data name="NavHistory" xml:space="preserve"><value>History</value></data>
+  <data name="NavSettings" xml:space="preserve"><value>Settings</value></data>
+  <data name="StatusRunning" xml:space="preserve"><value>Running</value></data>
+  <data name="StatusPaused" xml:space="preserve"><value>Paused</value></data>
+  <data name="StatusStopped" xml:space="preserve"><value>Stopped</value></data>
+  <data name="NextAnnouncement" xml:space="preserve"><value>Next Announcement</value></data>
+  <data name="NoUpcoming" xml:space="preserve"><value>No upcoming announcements</value></data>
+  <data name="NowPlaying" xml:space="preserve"><value>Now Playing</value></data>
+  <data name="QuickActions" xml:space="preserve"><value>Quick Actions</value></data>
+  <data name="PlayNow" xml:space="preserve"><value>Play Now</value></data>
+  <data name="Pause15Min" xml:space="preserve"><value>Pause 15 min</value></data>
+  <data name="Pause1Hour" xml:space="preserve"><value>Pause 1 hour</value></data>
+  <data name="CloseToday" xml:space="preserve"><value>Pause Today</value></data>
+  <data name="Resume" xml:space="preserve"><value>Resume</value></data>
+  <data name="TodayTimeline" xml:space="preserve"><value>Today's Timeline</value></data>
+  <data name="LiveLevels" xml:space="preserve"><value>Live Audio Levels</value></data>
+  <data name="AnnouncementChannel" xml:space="preserve"><value>Announcement</value></data>
+  <data name="OtherAudioChannel" xml:space="preserve"><value>Other Audio</value></data>
+  <data name="AddAnnouncement" xml:space="preserve"><value>New Announcement Rule</value></data>
+  <data name="EmptyRulesTitle" xml:space="preserve"><value>No Announcement Rules Yet</value></data>
+  <data name="EmptyRulesSubtitle" xml:space="preserve"><value>Click the + button in the top right to add your first scheduled announcement.</value></data>
+  <data name="TestDucking" xml:space="preserve"><value>Test</value></data>
+  <data name="ActiveSessions" xml:space="preserve"><value>Detected Audio Sessions</value></data>
+  <data name="Exclude" xml:space="preserve"><value>Exclude</value></data>
+  <data name="Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Delete" xml:space="preserve"><value>Delete</value></data>
+  <data name="Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="ExportCsv" xml:space="preserve"><value>Export CSV</value></data>
+  <data name="TrayOpen" xml:space="preserve"><value>Open</value></data>
+  <data name="TrayPause" xml:space="preserve"><value>Pause (15 min)</value></data>
+  <data name="TrayResume" xml:space="preserve"><value>Resume</value></data>
+  <data name="TrayPlayNow" xml:space="preserve"><value>Play First Rule Now</value></data>
+  <data name="TrayExit" xml:space="preserve"><value>Exit</value></data>
+  <data name="PinLockedTitle" xml:space="preserve"><value>Settings Locked</value></data>
+  <data name="PinPrompt" xml:space="preserve"><value>Enter PIN code to continue:</value></data>
+  <data name="Unlock" xml:space="preserve"><value>Unlock</value></data>
+</root>

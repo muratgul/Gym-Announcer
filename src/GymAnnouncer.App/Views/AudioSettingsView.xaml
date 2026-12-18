@@ -1,0 +1,229 @@
+<UserControl x:Class="GymAnnouncer.App.Views.AudioSettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,16">
+        <StackPanel>
+            <!-- Ducking Mode & Test -->
+            <Border Style="{StaticResource iOSCard}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <Button Content="{Binding Loc[TestDucking]}" Command="{Binding TestDuckingCommand}"
+                                Style="{StaticResource iOSPrimaryButton}" DockPanel.Dock="Right" />
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="Ses Kısma (Ducking) Modu" FontSize="15" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                <Label Style="{StaticResource iOSInfoBadge}"
+                                       ToolTip="Uygulama Bazlı: Sadece Spotify, tarayıcı gibi diğer uygulamaların sesini kısar; anons net kalır. Ana Ses: Tüm bilgisayarın ana ses seviyesini kısar." />
+                            </StackPanel>
+                            <TextBlock Text="{Binding TestStatusMessage}" Style="{StaticResource iOSCaptionText}" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="10" Padding="3" Margin="0,0,0,12">
+                        <UniformGrid Columns="2">
+                            <RadioButton Content="Uygulama Bazlı (Önerilen)" Style="{StaticResource iOSSegmentedButton}"
+                                         IsChecked="{Binding DuckingMode, Converter={StaticResource EnumEquals}, ConverterParameter=PerApplication}" />
+                            <RadioButton Content="Ana Ses (Master Volume)" Style="{StaticResource iOSSegmentedButton}"
+                                         IsChecked="{Binding DuckingMode, Converter={StaticResource EnumEquals}, ConverterParameter=MasterVolume}" />
+                        </UniformGrid>
+                    </Border>
+
+                    <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="10" Padding="3">
+                        <UniformGrid Columns="2">
+                            <RadioButton Content="Sabit Yüzdeye Düşür" Style="{StaticResource iOSSegmentedButton}"
+                                         IsChecked="{Binding DuckLevelMode, Converter={StaticResource EnumEquals}, ConverterParameter=AbsolutePercentage}" />
+                            <RadioButton Content="Mevcut Seviyenin %X'i" Style="{StaticResource iOSSegmentedButton}"
+                                         IsChecked="{Binding DuckLevelMode, Converter={StaticResource EnumEquals}, ConverterParameter=ProportionalToCurrent}" />
+                        </UniformGrid>
+                    </Border>
+                </StackPanel>
+            </Border>
+
+            <!-- Levels & Fades -->
+            <TextBlock Text="SEVİYELER VE GEÇİŞLER" Style="{StaticResource iOSSectionHeader}" />
+            <Border Style="{StaticResource iOSCard}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,4">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Kısma Seviyesi" Style="{StaticResource iOSBodyText}" />
+                            <Label Style="{StaticResource iOSInfoBadge}"
+                                   ToolTip="Anons sırasında diğer seslerin hangi seviyeye düşürüleceğini belirler. Örn: %20 seçilirse müzik %20 seviyesine iner." />
+                        </StackPanel>
+                        <TextBlock Text="{Binding DuckLevelPercent, StringFormat={}{0}%}" HorizontalAlignment="Right"
+                                   FontWeight="SemiBold" Foreground="{DynamicResource IosBlueBrush}" />
+                    </DockPanel>
+                    <Slider Value="{Binding DuckLevelPercent}" Minimum="0" Maximum="100" Style="{StaticResource iOSSlider}" Margin="0,0,0,12" />
+
+                    <DockPanel Margin="0,0,0,4">
+                        <TextBlock Text="Anons Ses Seviyesi" Style="{StaticResource iOSBodyText}" />
+                        <TextBlock Text="{Binding AnnouncementVolumePercent, StringFormat={}{0}%}" HorizontalAlignment="Right"
+                                   FontWeight="SemiBold" Foreground="{DynamicResource IosBlueBrush}" />
+                    </DockPanel>
+                    <Slider Value="{Binding AnnouncementVolumePercent}" Minimum="0" Maximum="100" Style="{StaticResource iOSSlider}" Margin="0,0,0,12" />
+
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="20" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="10" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Grid.Row="0" Grid.Column="0">
+                            <DockPanel Margin="0,0,0,2">
+                                <TextBlock Text="Fade-Out Süresi" Style="{StaticResource iOSBodyText}" />
+                                <TextBlock Text="{Binding FadeOutMs, StringFormat={}{0} ms}" HorizontalAlignment="Right"
+                                           FontWeight="SemiBold" Foreground="{DynamicResource IosBlueBrush}" />
+                            </DockPanel>
+                            <Slider Value="{Binding FadeOutMs}" Minimum="0" Maximum="5000" TickFrequency="50" IsSnapToTickEnabled="True"
+                                    Style="{StaticResource iOSSlider}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="0" Grid.Column="2">
+                            <DockPanel Margin="0,0,0,2">
+                                <TextBlock Text="Fade-In Süresi" Style="{StaticResource iOSBodyText}" />
+                                <TextBlock Text="{Binding FadeInMs, StringFormat={}{0} ms}" HorizontalAlignment="Right"
+                                           FontWeight="SemiBold" Foreground="{DynamicResource IosBlueBrush}" />
+                            </DockPanel>
+                            <Slider Value="{Binding FadeInMs}" Minimum="0" Maximum="5000" TickFrequency="50" IsSnapToTickEnabled="True"
+                                    Style="{StaticResource iOSSlider}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2" Grid.Column="0">
+                            <DockPanel Margin="0,0,0,2">
+                                <TextBlock Text="Ön Bekleme" Style="{StaticResource iOSBodyText}" />
+                                <TextBlock Text="{Binding PreDelayMs, StringFormat={}{0} ms}" HorizontalAlignment="Right"
+                                           FontWeight="SemiBold" Foreground="{DynamicResource IosBlueBrush}" />
+                            </DockPanel>
+                            <Slider Value="{Binding PreDelayMs}" Minimum="0" Maximum="3000" TickFrequency="50" IsSnapToTickEnabled="True"
+                                    Style="{StaticResource iOSSlider}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Row="2" Grid.Column="2">
+                            <DockPanel Margin="0,0,0,2">
+                                <TextBlock Text="Son Bekleme" Style="{StaticResource iOSBodyText}" />
+                                <TextBlock Text="{Binding PostDelayMs, StringFormat={}{0} ms}" HorizontalAlignment="Right"
+                                           FontWeight="SemiBold" Foreground="{DynamicResource IosBlueBrush}" />
+                            </DockPanel>
+                            <Slider Value="{Binding PostDelayMs}" Minimum="0" Maximum="3000" TickFrequency="50" IsSnapToTickEnabled="True"
+                                    Style="{StaticResource iOSSlider}" />
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="10" Padding="3" Margin="0,0,0,12">
+                        <UniformGrid Columns="2">
+                            <RadioButton Content="Yumuşak (Ease-In-Out)" Style="{StaticResource iOSSegmentedButton}"
+                                         IsChecked="{Binding FadeCurve, Converter={StaticResource EnumEquals}, ConverterParameter=EaseInOut}" />
+                            <RadioButton Content="Doğrusal (Lineer)" Style="{StaticResource iOSSegmentedButton}"
+                                         IsChecked="{Binding FadeCurve, Converter={StaticResource EnumEquals}, ConverterParameter=Linear}" />
+                        </UniformGrid>
+                    </Border>
+
+                    <DockPanel Margin="0,4">
+                        <CheckBox IsChecked="{Binding NormalizeAnnouncements}" Style="{StaticResource iOSToggleSwitch}" DockPanel.Dock="Right" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Anons Seslerini Normalleştir" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                            <Label Style="{StaticResource iOSInfoBadge}"
+                                   ToolTip="Farklı anons dosyaları arasındaki ses yüksekliği farklarını otomatik dengeler." />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Margin="0,8,0,4">
+                        <CheckBox IsChecked="{Binding RespectManualVolumeChange}" Style="{StaticResource iOSToggleSwitch}" DockPanel.Dock="Right" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Kısma Sırasında Manuel Ses Değişikliğini Koru" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                            <Label Style="{StaticResource iOSInfoBadge}"
+                                   ToolTip="Anons çalarken bir uygulamanın sesini elinizle değiştirirseniz, anons bitiminde üzerine yazmaz." />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Margin="0,8,0,0">
+                        <CheckBox IsChecked="{Binding SkipDuckingIfNoAudioPlaying}" Style="{StaticResource iOSToggleSwitch}" DockPanel.Dock="Right" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Müzik Çalmıyorsa Ses Kısma Yapma" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                            <Label Style="{StaticResource iOSInfoBadge}"
+                                   ToolTip="Arka planda aktif bir müzik/ses çalmıyorsa gereksiz fade beklemesi yapmadan anonsu doğrudan çalar." />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Margin="0,8,0,0">
+                        <CheckBox IsChecked="{Binding AutoTrimSilence}" Style="{StaticResource iOSToggleSwitch}" DockPanel.Dock="Right" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Baş/Son Sessizliği Otomatik Kırp" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                            <Label Style="{StaticResource iOSInfoBadge}"
+                                   ToolTip="Anons dosyasının başındaki ve sonundaki sessiz boşlukları atlayarak müziğin gereksiz yere kısık kalmasını önler." />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Margin="0,8,0,0">
+                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
+                            <TextBox Text="{Binding SilenceAlertMinutes}" Width="64" Padding="6,5"
+                                     HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
+                                     Style="{StaticResource iOSTextBox}" Margin="0,0,10,0" ToolTip="Dakika" />
+                            <CheckBox IsChecked="{Binding SilenceAlertEnabled}" Style="{StaticResource iOSToggleSwitch}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Müzik Kesintisi Uyarısı (dk)" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                            <Label Style="{StaticResource iOSInfoBadge}"
+                                   ToolTip="Çalışma saatleri içinde arka plan müziği belirtilen dakika boyunca tamamen susarsa uyarı gösterir." />
+                        </StackPanel>
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Output Device -->
+            <TextBlock Text="ÇIKIŞ CİHAZI" Style="{StaticResource iOSSectionHeader}" />
+            <Border Style="{StaticResource iOSCard}">
+                <DockPanel>
+                    <Button Content="Yenile" Command="{Binding RefreshDevicesCommand}"
+                            Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" Margin="8,0,0,0" />
+                    <ComboBox ItemsSource="{Binding OutputDevices}"
+                              SelectedValue="{Binding SelectedDeviceId}"
+                              SelectedValuePath="Id"
+                              DisplayMemberPath="Name"
+                              VerticalContentAlignment="Center" />
+                </DockPanel>
+            </Border>
+
+            <!-- Active Audio Sessions -->
+            <DockPanel Margin="12,14,12,6">
+                <Button Content="Oturumları Yenile" Command="{Binding RefreshSessionsCommand}"
+                        Style="{StaticResource iOSSecondaryButton}" Padding="10,4" DockPanel.Dock="Right" />
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Loc[ActiveSessions]}" Style="{StaticResource iOSSectionHeader}" Margin="0" VerticalAlignment="Center" />
+                    <Label Style="{StaticResource iOSInfoBadge}"
+                           ToolTip="Windows'ta şu an ses çıkışı olan uygulamalar. Hariç Tut açık olan uygulamaların sesi anons sırasında kısılmaz." />
+                </StackPanel>
+            </DockPanel>
+            <Border Style="{StaticResource iOSCard}">
+                <ItemsControl ItemsSource="{Binding ActiveSessions}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="120" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding DisplayName}" Style="{StaticResource iOSBodyText}" FontWeight="Medium" />
+                                    <TextBlock Text="{Binding ProcessName}" Style="{StaticResource iOSCaptionText}" />
+                                </StackPanel>
+                                <Border Grid.Column="1" Height="6" CornerRadius="3" Background="{DynamicResource SecondarySurfaceBrush}"
+                                        VerticalAlignment="Center" Margin="0,0,12,0">
+                                    <Border HorizontalAlignment="Left" CornerRadius="3" Background="{DynamicResource IosBlueBrush}"
+                                            Width="{Binding Volume, Converter={StaticResource RatioToWidth}, ConverterParameter=108}" />
+                                </Border>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <TextBlock Text="Hariç Tut" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                    <CheckBox IsChecked="{Binding IsExcluded}" Style="{StaticResource iOSToggleSwitch}" />
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

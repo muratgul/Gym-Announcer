@@ -1,0 +1,11 @@
+# Build artifacts
+bin/
+obj/
+publish/
+*.user
+*.suo
+.vs/
+.vscode/
+.temp-appdata/
+TestResults/
+*.log

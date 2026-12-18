@@ -1,0 +1,189 @@
+<UserControl x:Class="GymAnnouncer.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="clr-namespace:GymAnnouncer.Core.Models;assembly=GymAnnouncer.Core"
+             xmlns:svc="clr-namespace:GymAnnouncer.App.Services">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,8,16">
+        <StackPanel>
+            <!-- Profiles -->
+            <StackPanel Orientation="Horizontal" Margin="12,14,12,6">
+                <TextBlock Text="PROFİLLER" Style="{StaticResource iOSSectionHeader}" Margin="0" />
+                <Label Style="{StaticResource iOSInfoBadge}"
+                       ToolTip="Hafta içi, hafta sonu veya kampanya dönemleri için farklı anons kuralları ve ses ayarları setleri oluşturabilirsiniz." />
+            </StackPanel>
+            <Border Style="{StaticResource iOSCard}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <Button Content="Profili Sil" Command="{Binding DeleteActiveProfileCommand}"
+                                Style="{StaticResource iOSDestructiveButton}" DockPanel.Dock="Right" Margin="8,0,0,0" />
+                        <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding ActiveProfile}"
+                                  DisplayMemberPath="Name" VerticalContentAlignment="Center" />
+                    </DockPanel>
+                    <DockPanel>
+                        <Button Content="Ekle" Command="{Binding AddProfileCommand}"
+                                Style="{StaticResource iOSPrimaryButton}" DockPanel.Dock="Right" Margin="8,0,0,0" />
+                        <TextBox Text="{Binding NewProfileName, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource iOSTextBox}" ToolTip="Yeni profil adı (örn. Hafta sonu)" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Operating Hours -->
+            <TextBlock Text="SALON ÇALIŞMA SAATLERİ" Style="{StaticResource iOSSectionHeader}" />
+            <Border Style="{StaticResource iOSCard}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <CheckBox IsChecked="{Binding OperatingHoursEnabled}" Style="{StaticResource iOSToggleSwitch}" DockPanel.Dock="Right" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Çalışma Saatleri Dışında Anons Çalma" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                            <Label Style="{StaticResource iOSInfoBadge}"
+                                   ToolTip="Açık olduğunda, belirlenen açılış ve kapanış saatleri dışında hiçbir anons otomatik tetiklenmez." />
+                        </StackPanel>
+                    </DockPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="12" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Açılış (SS:DD)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding OpenTime, UpdateSourceTrigger=PropertyChanged}"
+                                     svc:InputMaskBehavior.Mask="Time" MaxLength="5" Style="{StaticResource iOSTextBox}" />
+                        </StackPanel>
+                        <StackPanel Grid.Column="2">
+                            <TextBlock Text="Kapanış (SS:DD)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding CloseTime, UpdateSourceTrigger=PropertyChanged}"
+                                     svc:InputMaskBehavior.Mask="Time" MaxLength="5" Style="{StaticResource iOSTextBox}" />
+                        </StackPanel>
+                    </Grid>
+                    <TextBlock Text="Tatil / Kapalı Günler (YYYY-AA-GG)" Style="{StaticResource iOSCaptionText}" Margin="0,12,0,4" />
+                    <DockPanel Margin="0,0,0,6">
+                        <Button Content="Tatil Ekle" Command="{Binding AddHolidayCommand}" Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" Margin="8,0,0,0" />
+                        <TextBox Text="{Binding NewHolidayDate, UpdateSourceTrigger=PropertyChanged}"
+                                 svc:InputMaskBehavior.Mask="Date" MaxLength="10" Style="{StaticResource iOSTextBox}" />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding HolidayDates}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="8" Padding="8,4" Margin="0,0,6,6">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding}" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                        <Button Content="✕" Command="{Binding DataContext.RemoveHolidayCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" Style="{StaticResource iOSDestructiveButton}" Padding="5,1" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <!-- General & Appearance -->
+            <TextBlock Text="GENEL VE GÖRÜNÜM" Style="{StaticResource iOSSectionHeader}" />
+            <Border Style="{StaticResource iOSCard}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                        <TextBlock Text="Kaçırılan Anons Politikası (Uyku/Geç Başlangıç)" Style="{StaticResource iOSCaptionText}" />
+                        <Label Style="{StaticResource iOSInfoBadge}"
+                               ToolTip="Bilgisayar uykudan uyandığında veya uygulama geç açıldığında zamanı geçmiş anonsların atlanacağını mı yoksa hemen mi çalınacağını belirler." />
+                    </StackPanel>
+                    <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="10" Padding="3" Margin="0,0,0,12">
+                        <UniformGrid Columns="2">
+                            <RadioButton Content="Atla" Style="{StaticResource iOSSegmentedButton}"
+                                         IsChecked="{Binding MissedPolicy, Converter={StaticResource EnumEquals}, ConverterParameter=Skip}" />
+                            <RadioButton Content="Hemen Çal" Style="{StaticResource iOSSegmentedButton}"
+                                         IsChecked="{Binding MissedPolicy, Converter={StaticResource EnumEquals}, ConverterParameter=PlayImmediately}" />
+                        </UniformGrid>
+                    </Border>
+
+                    <TextBlock Text="Tema" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,6" />
+                    <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="10" Padding="3" Margin="0,0,0,12">
+                        <UniformGrid Columns="3">
+                            <RadioButton Content="Sistem" Style="{StaticResource iOSSegmentedButton}"
+                                         IsChecked="{Binding Theme, Converter={StaticResource EnumEquals}, ConverterParameter=System}" />
+                            <RadioButton Content="Açık" Style="{StaticResource iOSSegmentedButton}"
+                                         IsChecked="{Binding Theme, Converter={StaticResource EnumEquals}, ConverterParameter=Light}" />
+                            <RadioButton Content="Koyu" Style="{StaticResource iOSSegmentedButton}"
+                                         IsChecked="{Binding Theme, Converter={StaticResource EnumEquals}, ConverterParameter=Dark}" />
+                        </UniformGrid>
+                    </Border>
+
+                    <DockPanel Margin="0,0,0,10">
+                        <ComboBox SelectedValue="{Binding Language}" SelectedValuePath="Tag" Width="150" DockPanel.Dock="Right">
+                            <ComboBoxItem Content="Türkçe" Tag="tr" />
+                            <ComboBoxItem Content="English" Tag="en" />
+                        </ComboBox>
+                        <TextBlock Text="Arayüz Dili" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                    </DockPanel>
+
+                    <DockPanel Margin="0,6">
+                        <CheckBox IsChecked="{Binding AutoStartWithWindows}" Style="{StaticResource iOSToggleSwitch}" DockPanel.Dock="Right" />
+                        <TextBlock Text="Windows ile Otomatik Başlat" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DockPanel Margin="0,6">
+                        <CheckBox IsChecked="{Binding StartMinimizedToTray}" Style="{StaticResource iOSToggleSwitch}" DockPanel.Dock="Right" />
+                        <TextBlock Text="Sistem Tepsisinde Simge Durumunda Başlat" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DockPanel Margin="0,6">
+                        <CheckBox IsChecked="{Binding ReducedMotion}" Style="{StaticResource iOSToggleSwitch}" DockPanel.Dock="Right" />
+                        <TextBlock Text="Azaltılmış Hareket (Animasyonları Kapat)" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DockPanel Margin="0,6">
+                        <CheckBox IsChecked="{Binding KioskMode}" Style="{StaticResource iOSToggleSwitch}" DockPanel.Dock="Right" />
+                        <TextBlock Text="Kiosk Modu (Kenar Çubuğunu Gizle ve Kilitle)" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Local Network Remote Control -->
+            <TextBlock Text="TELEFONDAN KONTROL (YEREL AĞ)" Style="{StaticResource iOSSectionHeader}" />
+            <Border Style="{StaticResource iOSCard}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,8">
+                        <CheckBox IsChecked="{Binding WebControlEnabled}" Style="{StaticResource iOSToggleSwitch}" DockPanel.Dock="Right" />
+                        <TextBlock Text="Yerel Ağ Web Panelini Etkinleştir" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DockPanel>
+                        <TextBlock Text="Port:" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBox Text="{Binding WebControlPort}" Width="80" Style="{StaticResource iOSTextBox}" Margin="0,0,12,0" />
+                        <TextBlock Text="{Binding WebControlUrl}" Foreground="{DynamicResource IosBlueBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Security & Backup -->
+            <StackPanel Orientation="Horizontal" Margin="12,14,12,6">
+                <TextBlock Text="GÜVENLİK VE YEDEKLEME" Style="{StaticResource iOSSectionHeader}" Margin="0" />
+                <Label Style="{StaticResource iOSInfoBadge}"
+                       ToolTip="Ayarları 4-6 haneli PIN ile kilitleyebilir veya tüm kuralları ve ses dosyalarını .gymann dosyası olarak yedekleyebilirsiniz." />
+            </StackPanel>
+            <Border Style="{StaticResource iOSCard}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <Button Content="PIN Kaldır" Command="{Binding ClearPinCommand}"
+                                Visibility="{Binding HasPin, Converter={StaticResource BoolToVis}}"
+                                Style="{StaticResource iOSDestructiveButton}" DockPanel.Dock="Right" Margin="8,0,0,0" />
+                        <Button Content="PIN Ayarla" Command="{Binding SetPinCommand}"
+                                Style="{StaticResource iOSPrimaryButton}" DockPanel.Dock="Right" Margin="8,0,0,0" />
+                        <TextBox Text="{Binding NewPinInput, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource iOSTextBox}" ToolTip="4-6 haneli PIN" />
+                    </DockPanel>
+
+                    <WrapPanel>
+                        <Button Content="Yedeği Dışa Aktar (.gymann)" Command="{Binding ExportBackupCommand}"
+                                Style="{StaticResource iOSSecondaryButton}" Margin="0,0,8,0" />
+                        <Button Content="Yedekten Geri Yükle (.gymann)" Command="{Binding ImportBackupCommand}"
+                                Style="{StaticResource iOSSecondaryButton}" />
+                    </WrapPanel>
+
+                    <TextBlock Text="{Binding StatusMessage}" Foreground="{DynamicResource IosGreenBrush}"
+                               Margin="0,8,0,0" FontSize="12" FontWeight="SemiBold" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

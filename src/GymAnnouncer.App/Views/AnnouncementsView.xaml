@@ -1,0 +1,323 @@
+<UserControl x:Class="GymAnnouncer.App.Views.AnnouncementsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="clr-namespace:GymAnnouncer.Core.Models;assembly=GymAnnouncer.Core"
+             xmlns:svc="clr-namespace:GymAnnouncer.App.Services">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Top Action Bar -->
+        <DockPanel Grid.Row="0" Margin="0,0,0,12">
+            <Button Content="+ Yeni Anons" Command="{Binding AddRuleCommand}"
+                    Style="{StaticResource iOSPrimaryButton}" DockPanel.Dock="Right" />
+            <Button Content="🕒 Kapanış Geri Sayımı Oluştur" Command="{Binding GenerateClosingCountdownCommand}"
+                    Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" Margin="0,0,8,0"
+                    ToolTip="Salon kapanış saatine 30, 15 ve 5 dakika kala otomatik anons kuralları ekler." />
+            <TextBlock Text="Anons Kuralları" Style="{StaticResource iOSSectionHeader}" Margin="4,8,0,0" />
+        </DockPanel>
+
+        <!-- Empty State -->
+        <Border Grid.Row="1" Style="{StaticResource iOSCard}"
+                Visibility="{Binding IsEmpty, Converter={StaticResource BoolToVis}}"
+                VerticalAlignment="Top" Padding="32">
+            <StackPanel HorizontalAlignment="Center">
+                <TextBlock Text="📢" FontSize="42" HorizontalAlignment="Center" Margin="0,0,0,10" />
+                <TextBlock Text="{Binding Loc[EmptyRulesTitle]}" FontSize="18" FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" />
+                <TextBlock Text="{Binding Loc[EmptyRulesSubtitle]}" Style="{StaticResource iOSCaptionText}"
+                           HorizontalAlignment="Center" Margin="0,6,0,16" />
+                <Button Content="{Binding Loc[AddAnnouncement]}" Command="{Binding AddRuleCommand}"
+                        Style="{StaticResource iOSPrimaryButton}" HorizontalAlignment="Center" />
+            </StackPanel>
+        </Border>
+
+        <!-- Rules List -->
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                      Visibility="{Binding IsEmpty, Converter={StaticResource InverseBoolToVis}}">
+            <ItemsControl ItemsSource="{Binding Rules}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Style="{StaticResource iOSCard}" Padding="16,12">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <TextBlock Text="{Binding FileSummary}" Style="{StaticResource iOSCaptionText}" Margin="0,2,0,0" />
+                                    <TextBlock Text="{Binding ScheduleSummary}" FontSize="12"
+                                               Foreground="{DynamicResource IosBlueBrush}" Margin="0,4,0,0" />
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Content="▶" Command="{Binding DataContext.PlayRuleNowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" Style="{StaticResource iOSCircleIconButton}"
+                                            Margin="0,0,6,0" ToolTip="Şimdi Çal" />
+                                    <Button Content="↑" Command="{Binding DataContext.MoveUpCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" Style="{StaticResource iOSCircleIconButton}"
+                                            Margin="0,0,4,0" ToolTip="Yukarı Taşı" />
+                                    <Button Content="↓" Command="{Binding DataContext.MoveDownCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" Style="{StaticResource iOSCircleIconButton}"
+                                            Margin="0,0,8,0" ToolTip="Aşağı Taşı" />
+                                    <Button Content="Düzenle" Command="{Binding DataContext.EditRuleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" Style="{StaticResource iOSSecondaryButton}"
+                                            Padding="12,7" Margin="0,0,6,0" />
+                                    <Button Content="Sil" Command="{Binding DataContext.DeleteRuleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" Style="{StaticResource iOSDestructiveButton}"
+                                            Padding="12,7" Margin="0,0,10,0" />
+                                    <CheckBox IsChecked="{Binding IsEnabled}" Style="{StaticResource iOSToggleSwitch}" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- Bottom/Modal Sheet Overlay for Rule Editor -->
+        <Grid Grid.RowSpan="2" Background="{DynamicResource SheetBackdropBrush}"
+              Visibility="{Binding ActiveEditor, Converter={StaticResource NullToVis}}">
+            <Border Background="{DynamicResource CardBackgroundBrush}" CornerRadius="18"
+                    Margin="28,18" Padding="22,18" MaxWidth="680"
+                    DataContext="{Binding ActiveEditor}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Sheet Header -->
+                    <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                        <Button Content="İptal" Command="{Binding CancelCommand}"
+                                Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Left" />
+                        <Button Content="Kaydet" Command="{Binding SaveCommand}"
+                                Style="{StaticResource iOSPrimaryButton}" DockPanel.Dock="Right" />
+                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="Anons Kuralı" FontSize="16" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" />
+                            <TextBlock Text="{Binding LiveSummary}" FontSize="12"
+                                       Foreground="{DynamicResource IosBlueBrush}" HorizontalAlignment="Center" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- Sheet Body -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
+                        <StackPanel>
+                            <TextBlock Text="Kural Adı" Style="{StaticResource iOSSectionHeader}" Margin="0,4,0,4" />
+                            <TextBox Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource iOSTextBox}" />
+
+                            <TextBlock Text="Ses Kaynağı" Style="{StaticResource iOSSectionHeader}" Margin="0,12,0,4" />
+                            <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="10" Padding="3" Margin="0,0,0,8">
+                                <UniformGrid Columns="3">
+                                    <RadioButton Content="Tek Dosya" Style="{StaticResource iOSSegmentedButton}"
+                                                 IsChecked="{Binding SourceType, Converter={StaticResource EnumEquals}, ConverterParameter=SingleFile}" />
+                                    <RadioButton Content="Çoklu Dosya" Style="{StaticResource iOSSegmentedButton}"
+                                                 IsChecked="{Binding SourceType, Converter={StaticResource EnumEquals}, ConverterParameter=MultipleFiles}" />
+                                    <RadioButton Content="Klasör" Style="{StaticResource iOSSegmentedButton}"
+                                                 IsChecked="{Binding SourceType, Converter={StaticResource EnumEquals}, ConverterParameter=Folder}" />
+                                </UniformGrid>
+                            </Border>
+
+                            <DockPanel Margin="0,0,0,6">
+                                <Button Content="Gözat..." Command="{Binding BrowseAudioCommand}"
+                                        Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" />
+                                <ComboBox SelectedItem="{Binding SelectionMode}" Margin="0,0,8,0" VerticalContentAlignment="Center">
+                                    <models:FileSelectionMode>Sequential</models:FileSelectionMode>
+                                    <models:FileSelectionMode>Random</models:FileSelectionMode>
+                                    <models:FileSelectionMode>ShuffleBag</models:FileSelectionMode>
+                                </ComboBox>
+                            </DockPanel>
+
+                            <DockPanel Margin="0,6,0,6">
+                                <Button Content="🎙️ Metinden WAV Üret" Command="{Binding GenerateTtsAudioCommand}"
+                                        Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" Margin="8,0,0,0" />
+                                <TextBox Text="{Binding TtsInputText, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource iOSTextBox}" ToolTip="Metin yazıp otomatik Türkçe ses dosyası oluşturabilirsiniz." />
+                            </DockPanel>
+
+                            <ItemsControl ItemsSource="{Binding AudioPaths}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="9" Padding="10,6" Margin="0,3">
+                                            <DockPanel>
+                                                <Button Content="✕" Command="{Binding DataContext.RemoveAudioPathCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                        CommandParameter="{Binding}" Style="{StaticResource iOSDestructiveButton}"
+                                                        Padding="8,3" DockPanel.Dock="Right" />
+                                                <TextBlock Text="{Binding DisplayName}" ToolTip="{Binding FullPath}"
+                                                           Style="{StaticResource iOSBodyText}" FontSize="13"
+                                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                            </DockPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <TextBlock Text="Zamanlama Tipi" Style="{StaticResource iOSSectionHeader}" Margin="0,12,0,4" />
+                            <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="10" Padding="3" Margin="0,0,0,8">
+                                <UniformGrid Columns="3">
+                                    <RadioButton Content="Aralıklı" Style="{StaticResource iOSSegmentedButton}"
+                                                 IsChecked="{Binding ScheduleType, Converter={StaticResource EnumEquals}, ConverterParameter=Interval}" />
+                                    <RadioButton Content="Belirli Saatler" Style="{StaticResource iOSSegmentedButton}"
+                                                 IsChecked="{Binding ScheduleType, Converter={StaticResource EnumEquals}, ConverterParameter=SpecificTimes}" />
+                                    <RadioButton Content="Tek Seferlik" Style="{StaticResource iOSSegmentedButton}"
+                                                 IsChecked="{Binding ScheduleType, Converter={StaticResource EnumEquals}, ConverterParameter=OneTime}" />
+                                </UniformGrid>
+                            </Border>
+
+                            <!-- Interval Panel -->
+                            <StackPanel Visibility="{Binding ScheduleType, Converter={StaticResource EnumToVis}, ConverterParameter=Interval}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0">
+                                        <TextBlock Text="Aralık (dakika)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
+                                        <TextBox Text="{Binding IntervalMinutes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource iOSTextBox}" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                            <TextBlock Text="Sapma / Jitter (± dk)" Style="{StaticResource iOSCaptionText}" />
+                                            <Label Style="{StaticResource iOSInfoBadge}"
+                                                   ToolTip="Anonsların her seferinde tam aynı dakikada çalmaması için ±X dakika rastgele sapma ekler." />
+                                        </StackPanel>
+                                        <TextBox Text="{Binding JitterMinutes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource iOSTextBox}" />
+                                    </StackPanel>
+                                </Grid>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,4">
+                                    <TextBlock Text="Aralık Referansı" Style="{StaticResource iOSCaptionText}" />
+                                    <Label Style="{StaticResource iOSInfoBadge}"
+                                           ToolTip="AlignToClock: Tam saatlere hizalar (:00, :30). FromAppStart: Uygulama açılışından itibaren sayar. FromLastAnnouncement: Son anonstan itibaren sayar." />
+                                </StackPanel>
+                                <ComboBox SelectedItem="{Binding IntervalReference}">
+                                    <models:IntervalReference>AlignToClock</models:IntervalReference>
+                                    <models:IntervalReference>FromAppStart</models:IntervalReference>
+                                    <models:IntervalReference>FromLastAnnouncement</models:IntervalReference>
+                                </ComboBox>
+                            </StackPanel>
+
+                            <!-- Specific Times Panel -->
+                            <StackPanel Visibility="{Binding ScheduleType, Converter={StaticResource EnumToVis}, ConverterParameter=SpecificTimes}">
+                                <TextBlock Text="Saatler (virgülle ayırın, örn: 10:15, 12:00, 18:30)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
+                                <TextBox Text="{Binding SpecificTimesText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource iOSTextBox}" />
+                            </StackPanel>
+
+                            <!-- One Time Panel -->
+                            <Grid Visibility="{Binding ScheduleType, Converter={StaticResource EnumToVis}, ConverterParameter=OneTime}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="12" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Tarih (YYYY-AA-GG)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
+                                    <TextBox Text="{Binding OneTimeDateText, UpdateSourceTrigger=PropertyChanged}"
+                                             svc:InputMaskBehavior.Mask="Date" MaxLength="10" Style="{StaticResource iOSTextBox}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Saat (SS:DD)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
+                                    <TextBox Text="{Binding OneTimeTimeText, UpdateSourceTrigger=PropertyChanged}"
+                                             svc:InputMaskBehavior.Mask="Time" MaxLength="5" Style="{StaticResource iOSTextBox}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Text="Günler" Style="{StaticResource iOSSectionHeader}" Margin="0,12,0,4" />
+                            <WrapPanel>
+                                <CheckBox Content="Pzt" IsChecked="{Binding Mon}" Style="{StaticResource iOSDayPillCheckBox}" />
+                                <CheckBox Content="Sal" IsChecked="{Binding Tue}" Style="{StaticResource iOSDayPillCheckBox}" />
+                                <CheckBox Content="Çar" IsChecked="{Binding Wed}" Style="{StaticResource iOSDayPillCheckBox}" />
+                                <CheckBox Content="Per" IsChecked="{Binding Thu}" Style="{StaticResource iOSDayPillCheckBox}" />
+                                <CheckBox Content="Cum" IsChecked="{Binding Fri}" Style="{StaticResource iOSDayPillCheckBox}" />
+                                <CheckBox Content="Cmt" IsChecked="{Binding Sat}" Style="{StaticResource iOSDayPillCheckBox}" />
+                                <CheckBox Content="Paz" IsChecked="{Binding Sun}" Style="{StaticResource iOSDayPillCheckBox}" />
+                            </WrapPanel>
+
+                            <TextBlock Text="Aktif Saat &amp; Tarih Aralığı (İsteğe Bağlı)" Style="{StaticResource iOSSectionHeader}" Margin="0,12,0,4" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Başl. Saati (SS:DD)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,3" />
+                                    <TextBox Text="{Binding ActiveStartTime, UpdateSourceTrigger=PropertyChanged}"
+                                             svc:InputMaskBehavior.Mask="Time" MaxLength="5" Style="{StaticResource iOSTextBox}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Bitiş Saati (SS:DD)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,3" />
+                                    <TextBox Text="{Binding ActiveEndTime, UpdateSourceTrigger=PropertyChanged}"
+                                             svc:InputMaskBehavior.Mask="Time" MaxLength="5" Style="{StaticResource iOSTextBox}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="Başl. Tarihi" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,3" />
+                                    <TextBox Text="{Binding StartDate, UpdateSourceTrigger=PropertyChanged}"
+                                             svc:InputMaskBehavior.Mask="Date" MaxLength="10" Style="{StaticResource iOSTextBox}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="6">
+                                    <TextBlock Text="Bitiş Tarihi" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,3" />
+                                    <TextBox Text="{Binding EndDate, UpdateSourceTrigger=PropertyChanged}"
+                                             svc:InputMaskBehavior.Mask="Date" MaxLength="10" Style="{StaticResource iOSTextBox}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Text="Gelişmiş (Tekrar, Öncelik, Ses &amp; Jingle)" Style="{StaticResource iOSSectionHeader}" Margin="0,12,0,4" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="Tekrar" Style="{StaticResource iOSCaptionText}" />
+                                    <TextBox Text="{Binding RepeatCount}" Style="{StaticResource iOSTextBox}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="Öncelik" Style="{StaticResource iOSCaptionText}" />
+                                    <TextBox Text="{Binding Priority}" Style="{StaticResource iOSTextBox}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="4">
+                                    <TextBlock Text="Ses % (boş=genel)" Style="{StaticResource iOSCaptionText}" />
+                                    <TextBox Text="{Binding VolumeOverrideText}" Style="{StaticResource iOSTextBox}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="6">
+                                    <TextBlock Text="Kısma % (boş=genel)" Style="{StaticResource iOSCaptionText}" />
+                                    <TextBox Text="{Binding DuckOverrideText}" Style="{StaticResource iOSTextBox}" />
+                                </StackPanel>
+                            </Grid>
+
+                            <DockPanel Margin="0,8,0,0">
+                                <Button Content="Ön Jingle Seç" Command="{Binding BrowsePreJingleCommand}" Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" />
+                                <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="9" Padding="10,7" Margin="0,0,8,0">
+                                    <TextBlock Text="{Binding PreJingleDisplay}" ToolTip="{Binding PreJinglePath}" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" />
+                                </Border>
+                            </DockPanel>
+                            <DockPanel Margin="0,6,0,0">
+                                <Button Content="Son Jingle Seç" Command="{Binding BrowsePostJingleCommand}" Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" />
+                                <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="9" Padding="10,7" Margin="0,0,8,0">
+                                    <TextBlock Text="{Binding PostJingleDisplay}" ToolTip="{Binding PostJinglePath}" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" />
+                                </Border>
+                            </DockPanel>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

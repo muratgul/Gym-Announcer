@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AppTitle" xml:space="preserve"><value>GymAnnouncer</value></data>
+  <data name="NavDashboard" xml:space="preserve"><value>Ana Sayfa</value></data>
+  <data name="NavAnnouncements" xml:space="preserve"><value>Anonslar</value></data>
+  <data name="NavAudio" xml:space="preserve"><value>Ses Ayarları</value></data>
+  <data name="NavHistory" xml:space="preserve"><value>Geçmiş</value></data>
+  <data name="NavSettings" xml:space="preserve"><value>Ayarlar</value></data>
+  <data name="StatusRunning" xml:space="preserve"><value>Çalışıyor</value></data>
+  <data name="StatusPaused" xml:space="preserve"><value>Duraklatıldı</value></data>
+  <data name="StatusStopped" xml:space="preserve"><value>Durduruldu</value></data>
+  <data name="NextAnnouncement" xml:space="preserve"><value>Bir Sonraki Anons</value></data>
+  <data name="NoUpcoming" xml:space="preserve"><value>Planlanmış anons yok</value></data>
+  <data name="NowPlaying" xml:space="preserve"><value>Şu An Çalıyor</value></data>
+  <data name="QuickActions" xml:space="preserve"><value>Hızlı Eylemler</value></data>
+  <data name="PlayNow" xml:space="preserve"><value>Şimdi Çal</value></data>
+  <data name="Pause15Min" xml:space="preserve"><value>15 dk Duraklat</value></data>
+  <data name="Pause1Hour" xml:space="preserve"><value>1 saat Duraklat</value></data>
+  <data name="CloseToday" xml:space="preserve"><value>Bugünü Kapat</value></data>
+  <data name="Resume" xml:space="preserve"><value>Devam Et</value></data>
+  <data name="TodayTimeline" xml:space="preserve"><value>Bugünün Zaman Çizelgesi</value></data>
+  <data name="LiveLevels" xml:space="preserve"><value>Canlı Ses Seviyesi</value></data>
+  <data name="AnnouncementChannel" xml:space="preserve"><value>Anons</value></data>
+  <data name="OtherAudioChannel" xml:space="preserve"><value>Diğer Sesler</value></data>
+  <data name="AddAnnouncement" xml:space="preserve"><value>Yeni Anons Kuralı</value></data>
+  <data name="EmptyRulesTitle" xml:space="preserve"><value>Henüz Anons Kuralı Yok</value></data>
+  <data name="EmptyRulesSubtitle" xml:space="preserve"><value>İlk periyodik anonsunuzu eklemek için sağ üstteki + butonuna tıklayın.</value></data>
+  <data name="TestDucking" xml:space="preserve"><value>Test Et</value></data>
+  <data name="ActiveSessions" xml:space="preserve"><value>Algılanan Ses Oturumları</value></data>
+  <data name="Exclude" xml:space="preserve"><value>Hariç Tut</value></data>
+  <data name="Save" xml:space="preserve"><value>Kaydet</value></data>
+  <data name="Cancel" xml:space="preserve"><value>İptal</value></data>
+  <data name="Delete" xml:space="preserve"><value>Sil</value></data>
+  <data name="Edit" xml:space="preserve"><value>Düzenle</value></data>
+  <data name="ExportCsv" xml:space="preserve"><value>CSV'ye Aktar</value></data>
+  <data name="TrayOpen" xml:space="preserve"><value>Aç</value></data>
+  <data name="TrayPause" xml:space="preserve"><value>Duraklat (15 dk)</value></data>
+  <data name="TrayResume" xml:space="preserve"><value>Devam Et</value></data>
+  <data name="TrayPlayNow" xml:space="preserve"><value>İlk Anonsu Şimdi Çal</value></data>
+  <data name="TrayExit" xml:space="preserve"><value>Çıkış</value></data>
+  <data name="PinLockedTitle" xml:space="preserve"><value>Ayarlar Kilitli</value></data>
+  <data name="PinPrompt" xml:space="preserve"><value>Devam etmek için PIN kodunu girin:</value></data>
+  <data name="Unlock" xml:space="preserve"><value>Kilidi Aç</value></data>
+</root>

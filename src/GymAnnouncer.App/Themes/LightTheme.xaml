@@ -1,0 +1,32 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Color x:Key="AppBackgroundColor">#F2F2F7</Color>
+    <Color x:Key="SidebarBackgroundColor">#EBEBF0</Color>
+    <Color x:Key="CardBackgroundColor">#FFFFFF</Color>
+    <Color x:Key="SecondarySurfaceColor">#E5E5EA</Color>
+    <Color x:Key="TextPrimaryColor">#1C1C1E</Color>
+    <Color x:Key="TextSecondaryColor">#6E6E73</Color>
+    <Color x:Key="SeparatorColor">#D1D1D6</Color>
+
+    <Color x:Key="IosBlueColor">#007AFF</Color>
+    <Color x:Key="IosGreenColor">#34C759</Color>
+    <Color x:Key="IosRedColor">#FF3B30</Color>
+    <Color x:Key="IosOrangeColor">#FF9500</Color>
+
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="{StaticResource AppBackgroundColor}" />
+    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBackgroundColor}" />
+    <SolidColorBrush x:Key="CardBackgroundBrush" Color="{StaticResource CardBackgroundColor}" />
+    <SolidColorBrush x:Key="SecondarySurfaceBrush" Color="{StaticResource SecondarySurfaceColor}" />
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimaryColor}" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondaryColor}" />
+    <SolidColorBrush x:Key="SeparatorBrush" Color="{StaticResource SeparatorColor}" />
+
+    <SolidColorBrush x:Key="IosBlueBrush" Color="{StaticResource IosBlueColor}" />
+    <SolidColorBrush x:Key="IosGreenBrush" Color="{StaticResource IosGreenColor}" />
+    <SolidColorBrush x:Key="IosRedBrush" Color="{StaticResource IosRedColor}" />
+    <SolidColorBrush x:Key="IosOrangeBrush" Color="{StaticResource IosOrangeColor}" />
+    <SolidColorBrush x:Key="CardBorderBrush" Color="#E5E5EA" />
+    <SolidColorBrush x:Key="SheetBackdropBrush" Color="#66000000" />
+    <SolidColorBrush x:Key="TintedBlueBrush" Color="#18007AFF" />
+    <SolidColorBrush x:Key="TintedRedBrush" Color="#18FF3B30" />
+</ResourceDictionary>

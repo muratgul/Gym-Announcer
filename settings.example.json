@@ -1,0 +1,88 @@
+{
+  "SchemaVersion": 1,
+  "ActiveProfileId": "11111111-1111-1111-1111-111111111111",
+  "Profiles": [
+    {
+      "Id": "11111111-1111-1111-1111-111111111111",
+      "Name": "Hafta İçi",
+      "AudioSettings": {
+        "DuckingMode": "PerApplication",
+        "DuckLevelMode": "AbsolutePercentage",
+        "DuckLevelPercent": 20,
+        "FadeOutMs": 800,
+        "FadeInMs": 1000,
+        "PreDelayMs": 200,
+        "PostDelayMs": 300,
+        "FadeCurve": "EaseInOut",
+        "AnnouncementVolumePercent": 90,
+        "NormalizeAnnouncements": true,
+        "OutputDeviceId": null,
+        "ExcludedProcesses": [
+          "System",
+          "Idle"
+        ],
+        "UseWhitelist": false,
+        "WhitelistedProcesses": [],
+        "RespectManualVolumeChange": true,
+        "SkipDuckingIfNoAudioPlaying": true,
+        "QueueMergeGapThresholdMs": 3000
+      },
+      "OperatingHours": {
+        "Enabled": true,
+        "OpenTime": "07:00",
+        "CloseTime": "23:00",
+        "OpenDays": [
+          "Monday",
+          "Tuesday",
+          "Wednesday",
+          "Thursday",
+          "Friday",
+          "Saturday",
+          "Sunday"
+        ]
+      },
+      "Rules": [
+        {
+          "Id": "22222222-2222-2222-2222-222222222222",
+          "Name": "Su İçme Hatırlatması",
+          "IsEnabled": true,
+          "SortOrder": 0,
+          "SourceType": "SingleFile",
+          "AudioPaths": [
+            "C:\\GymAudio\\su-hatirlatma.mp3"
+          ],
+          "SelectionMode": "Sequential",
+          "ScheduleType": "Interval",
+          "IntervalMinutes": 30,
+          "IntervalReference": "AlignToClock",
+          "JitterMinutes": 0,
+          "SpecificTimes": [],
+          "DaysOfWeek": [
+            "Monday",
+            "Tuesday",
+            "Wednesday",
+            "Thursday",
+            "Friday",
+            "Saturday",
+            "Sunday"
+          ],
+          "ActiveStartTime": "09:00",
+          "ActiveEndTime": "22:00",
+          "RepeatCount": 1,
+          "RepeatDelayMs": 1000,
+          "Priority": 0
+        }
+      ]
+    }
+  ],
+  "Language": "tr",
+  "Theme": "System",
+  "ReducedMotion": false,
+  "AutoStartWithWindows": true,
+  "StartMinimizedToTray": true,
+  "CopyFilesToLibrary": false,
+  "MissedPolicy": "Skip",
+  "PinHash": null,
+  "KioskMode": false,
+  "LibraryFiles": []
+}

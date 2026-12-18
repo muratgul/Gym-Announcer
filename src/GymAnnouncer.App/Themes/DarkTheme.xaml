@@ -1,0 +1,32 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Color x:Key="AppBackgroundColor">#000000</Color>
+    <Color x:Key="SidebarBackgroundColor">#141416</Color>
+    <Color x:Key="CardBackgroundColor">#1C1C1E</Color>
+    <Color x:Key="SecondarySurfaceColor">#2C2C2E</Color>
+    <Color x:Key="TextPrimaryColor">#FFFFFF</Color>
+    <Color x:Key="TextSecondaryColor">#98989F</Color>
+    <Color x:Key="SeparatorColor">#38383A</Color>
+
+    <Color x:Key="IosBlueColor">#0A84FF</Color>
+    <Color x:Key="IosGreenColor">#30D158</Color>
+    <Color x:Key="IosRedColor">#FF453A</Color>
+    <Color x:Key="IosOrangeColor">#FF9F0A</Color>
+
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="{StaticResource AppBackgroundColor}" />
+    <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="{StaticResource SidebarBackgroundColor}" />
+    <SolidColorBrush x:Key="CardBackgroundBrush" Color="{StaticResource CardBackgroundColor}" />
+    <SolidColorBrush x:Key="SecondarySurfaceBrush" Color="{StaticResource SecondarySurfaceColor}" />
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimaryColor}" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondaryColor}" />
+    <SolidColorBrush x:Key="SeparatorBrush" Color="{StaticResource SeparatorColor}" />
+
+    <SolidColorBrush x:Key="IosBlueBrush" Color="{StaticResource IosBlueColor}" />
+    <SolidColorBrush x:Key="IosGreenBrush" Color="{StaticResource IosGreenColor}" />
+    <SolidColorBrush x:Key="IosRedBrush" Color="{StaticResource IosRedColor}" />
+    <SolidColorBrush x:Key="IosOrangeBrush" Color="{StaticResource IosOrangeColor}" />
+    <SolidColorBrush x:Key="CardBorderBrush" Color="#2C2C2E" />
+    <SolidColorBrush x:Key="SheetBackdropBrush" Color="#99000000" />
+    <SolidColorBrush x:Key="TintedBlueBrush" Color="#260A84FF" />
+    <SolidColorBrush x:Key="TintedRedBrush" Color="#26FF453A" />
+</ResourceDictionary>

@@ -1,0 +1,210 @@
+using System.Collections.ObjectModel;
+using System.IO;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using GymAnnouncer.App.Services;
+using GymAnnouncer.Core.Interfaces;
+using GymAnnouncer.Core.Models;
+using GymAnnouncer.Core.Services;
+using GymAnnouncer.Infrastructure.Storage;
+
+namespace GymAnnouncer.App.ViewModels;
+
+public sealed partial class RuleCardItemViewModel : ObservableObject
+{
+    public AnnouncementRule Rule { get; }
+    private readonly Action<RuleCardItemViewModel> _onToggle;
+
+    public string Name => Rule.Name;
+    public string FileSummary => Rule.AudioPaths.Count switch
+    {
+        0 => "Dosya seçilmedi",
+        1 => Path.GetFileName(Rule.AudioPaths[0]),
+        _ => $"{Path.GetFileName(Rule.AudioPaths[0])} (+{Rule.AudioPaths.Count - 1})"
+    };
+
+    public string ScheduleSummary => ScheduleCalculator.BuildHumanSummary(Rule, LocalizationService.Instance.CurrentLanguage);
+
+    public bool IsEnabled
+    {
+        get => Rule.IsEnabled;
+        set
+        {
+            if (Rule.IsEnabled != value)
+            {
+                Rule.IsEnabled = value;
+                OnPropertyChanged();
+                _onToggle(this);
+            }
+        }
+    }
+
+    public RuleCardItemViewModel(AnnouncementRule rule, Action<RuleCardItemViewModel> onToggle)
+    {
+        Rule = rule;
+        _onToggle = onToggle;
+    }
+}
+
+public sealed partial class AnnouncementsViewModel : ObservableObject
+{
+    private readonly AnnouncementSchedulerService _scheduler;
+    private readonly ISettingsStore _settingsStore;
+    private readonly IAudioPlayerService _playerService;
+    private readonly ITtsService _ttsService;
+    private AppSettings _settings = new();
+
+    public ObservableCollection<RuleCardItemViewModel> Rules { get; } = new();
+    public LocalizationService Loc => LocalizationService.Instance;
+
+    [ObservableProperty] private RuleEditorViewModel? _activeEditor;
+    [ObservableProperty] private bool _isEmpty;
+
+    public AnnouncementsViewModel(
+        AnnouncementSchedulerService scheduler,
+        ISettingsStore settingsStore,
+        IAudioPlayerService playerService,
+        ITtsService ttsService)
+    {
+        _scheduler = scheduler;
+        _settingsStore = settingsStore;
+        _playerService = playerService;
+        _ttsService = ttsService;
+    }
+
+    public void LoadSettings(AppSettings settings)
+    {
+        _settings = settings;
+        RefreshList();
+    }
+
+    public void RefreshList()
+    {
+        Rules.Clear();
+        var profile = _settings.GetActiveProfile();
+        foreach (var r in profile.Rules.OrderBy(r => r.SortOrder))
+        {
+            Rules.Add(new RuleCardItemViewModel(r, _item => { _ = SaveAndSyncAsync(); }));
+        }
+        IsEmpty = Rules.Count == 0;
+    }
+
+    [RelayCommand]
+    private void AddRule()
+    {
+        var newRule = new AnnouncementRule
+        {
+            Name = "Yeni Anons",
+            SortOrder = Rules.Count
+        };
+        ActiveEditor = new RuleEditorViewModel(newRule, isNew: true, OnEditorSave, () => ActiveEditor = null, _ttsService);
+    }
+
+    [RelayCommand]
+    private void EditRule(RuleCardItemViewModel item)
+    {
+        ActiveEditor = new RuleEditorViewModel(item.Rule, isNew: false, OnEditorSave, () => ActiveEditor = null, _ttsService);
+    }
+
+    [RelayCommand]
+    private async Task GenerateClosingCountdownAsync()
+    {
+        var profile = _settings.GetActiveProfile();
+        if (!ScheduleCalculator.TryParseTime(profile.OperatingHours.CloseTime, out var closeTime))
+            closeTime = new TimeOnly(23, 0);
+
+        var offsets = new[]
+        {
+            (Minutes: 30, Title: "Kapanış 30 Dk Kala", Text: "Sayın üyelerimiz, salonumuz 30 dakika sonra kapanacaktır."),
+            (Minutes: 15, Title: "Kapanış 15 Dk Kala", Text: "Sayın üyelerimiz, salonumuz 15 dakika sonra kapanacaktır. Lütfen eşyalarınızı toparlayınız."),
+            (Minutes: 5,  Title: "Kapanış 5 Dk Kala",  Text: "Sayın üyelerimiz, salonumuz 5 dakika sonra kapanmaktadır. İyi akşamlar dileriz.")
+        };
+
+        foreach (var o in offsets)
+        {
+            var triggerTime = closeTime.AddMinutes(-o.Minutes).ToString("HH:mm");
+            var wavPath = Path.Combine(AppPaths.AudioLibraryDirectory, $"closing_{o.Minutes}m.wav");
+            var actualPath = await _ttsService.SynthesizeToWavAsync(o.Text, wavPath);
+
+            profile.Rules.Add(new AnnouncementRule
+            {
+                Name = o.Title,
+                IsEnabled = true,
+                SortOrder = profile.Rules.Count,
+                SourceType = AudioSourceType.SingleFile,
+                AudioPaths = new List<string> { actualPath },
+                ScheduleType = ScheduleType.SpecificTimes,
+                SpecificTimes = new List<string> { triggerTime }
+            });
+        }
+
+        await SaveAndSyncAsync();
+        RefreshList();
+    }
+
+    [RelayCommand]
+    private async Task DeleteRuleAsync(RuleCardItemViewModel item)
+    {
+        var profile = _settings.GetActiveProfile();
+        profile.Rules.Remove(item.Rule);
+        await SaveAndSyncAsync();
+        RefreshList();
+    }
+
+    [RelayCommand]
+    private async Task PlayRuleNowAsync(RuleCardItemViewModel item)
+    {
+        await _scheduler.PlayRuleNowAsync(item.Rule);
+    }
+
+    [RelayCommand]
+    private async Task MoveUpAsync(RuleCardItemViewModel item)
+    {
+        var idx = Rules.IndexOf(item);
+        if (idx <= 0) return;
+        var profile = _settings.GetActiveProfile();
+        var list = profile.Rules.OrderBy(r => r.SortOrder).ToList();
+        (list[idx - 1], list[idx]) = (list[idx], list[idx - 1]);
+        for (int i = 0; i < list.Count; i++) list[i].SortOrder = i;
+        profile.Rules = list;
+        await SaveAndSyncAsync();
+        RefreshList();
+    }
+
+    [RelayCommand]
+    private async Task MoveDownAsync(RuleCardItemViewModel item)
+    {
+        var idx = Rules.IndexOf(item);
+        if (idx < 0 || idx >= Rules.Count - 1) return;
+        var profile = _settings.GetActiveProfile();
+        var list = profile.Rules.OrderBy(r => r.SortOrder).ToList();
+        (list[idx + 1], list[idx]) = (list[idx], list[idx + 1]);
+        for (int i = 0; i < list.Count; i++) list[i].SortOrder = i;
+        profile.Rules = list;
+        await SaveAndSyncAsync();
+        RefreshList();
+    }
+
+    private void OnEditorSave(AnnouncementRule saved, bool isNew)
+    {
+        var profile = _settings.GetActiveProfile();
+        if (isNew)
+        {
+            profile.Rules.Add(saved);
+        }
+        else
+        {
+            var idx = profile.Rules.FindIndex(r => r.Id == saved.Id);
+            if (idx >= 0) profile.Rules[idx] = saved;
+        }
+        ActiveEditor = null;
+        _ = SaveAndSyncAsync();
+        RefreshList();
+    }
+
+    private async Task SaveAndSyncAsync()
+    {
+        _scheduler.UpdateSettings(_settings);
+        await _settingsStore.SaveAsync(_settings);
+    }
+}
