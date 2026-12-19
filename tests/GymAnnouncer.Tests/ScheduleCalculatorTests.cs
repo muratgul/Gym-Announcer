@@ -6,6 +6,12 @@ namespace GymAnnouncer.Tests;
 
 public class ScheduleCalculatorTests
 {
+    private static DateTimeOffset Local(int y, int m, int d, int hh, int mm)
+    {
+        var dt = new DateTime(y, m, d, hh, mm, 0);
+        return new DateTimeOffset(dt, TimeZoneInfo.Local.GetUtcOffset(dt));
+    }
+
     [Fact]
     public void Interval_AlignToClock_AlignsToNextSlot()
     {
@@ -17,7 +23,7 @@ public class ScheduleCalculatorTests
             IntervalReference = IntervalReference.AlignToClock
         };
 
-        var now = new DateTimeOffset(2026, 5, 10, 10, 12, 0, TimeSpan.FromHours(3));
+        var now = Local(2026, 5, 10, 10, 12);
         var next = ScheduleCalculator.GetNextOccurrence(rule, now, now, null, null);
 
         Assert.NotNull(next);
@@ -36,8 +42,8 @@ public class ScheduleCalculatorTests
             IntervalReference = IntervalReference.FromAppStart
         };
 
-        var start = new DateTimeOffset(2026, 5, 10, 9, 5, 0, TimeSpan.FromHours(3));
-        var now = new DateTimeOffset(2026, 5, 10, 9, 26, 0, TimeSpan.FromHours(3));
+        var start = Local(2026, 5, 10, 9, 5);
+        var now = Local(2026, 5, 10, 9, 26);
         var next = ScheduleCalculator.GetNextOccurrence(rule, now, start, null, null);
 
         Assert.NotNull(next);
@@ -57,7 +63,7 @@ public class ScheduleCalculatorTests
         };
 
         // Sunday 2026-05-10
-        var sunday = new DateTimeOffset(2026, 5, 10, 12, 0, 0, TimeSpan.FromHours(3));
+        var sunday = Local(2026, 5, 10, 12, 0);
         var next = ScheduleCalculator.GetNextOccurrence(rule, sunday, sunday, null, null);
 
         Assert.NotNull(next);
@@ -77,8 +83,8 @@ public class ScheduleCalculatorTests
             OpenDays = new List<DayOfWeek> { DayOfWeek.Monday, DayOfWeek.Tuesday }
         };
 
-        var monday8am = new DateTimeOffset(2026, 5, 11, 8, 30, 0, TimeSpan.FromHours(3));
-        var monday10am = new DateTimeOffset(2026, 5, 11, 10, 0, 0, TimeSpan.FromHours(3));
+        var monday8am = Local(2026, 5, 11, 8, 30);
+        var monday10am = Local(2026, 5, 11, 10, 0);
 
         Assert.False(ScheduleCalculator.IsWithinOperatingHours(monday8am, hours));
         Assert.True(ScheduleCalculator.IsWithinOperatingHours(monday10am, hours));
@@ -99,7 +105,7 @@ public class ScheduleCalculatorTests
             EndDate = "2026-05-20"
         };
 
-        var beforeCampaign = new DateTimeOffset(2026, 5, 10, 10, 15, 0, TimeSpan.FromHours(3));
+        var beforeCampaign = Local(2026, 5, 10, 10, 15);
         var next = ScheduleCalculator.GetNextOccurrence(rule, beforeCampaign, beforeCampaign, null, null);
 
         Assert.NotNull(next);
@@ -121,8 +127,8 @@ public class ScheduleCalculatorTests
             HolidayDates = new List<string> { "2026-05-19" }
         };
 
-        var holiday = new DateTimeOffset(2026, 5, 19, 12, 0, 0, TimeSpan.FromHours(3));
-        var normal = new DateTimeOffset(2026, 5, 20, 12, 0, 0, TimeSpan.FromHours(3));
+        var holiday = Local(2026, 5, 19, 12, 0);
+        var normal = Local(2026, 5, 20, 12, 0);
 
         Assert.False(ScheduleCalculator.IsWithinOperatingHours(holiday, hours));
         Assert.True(ScheduleCalculator.IsWithinOperatingHours(normal, hours));
