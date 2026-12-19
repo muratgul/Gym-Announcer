@@ -18,7 +18,7 @@ public sealed class LocalWebControlService : IDisposable
     private readonly ITtsService _ttsService;
     private readonly ILogger<LocalWebControlService> _logger;
 
-    private HttpListener? _listener;
+    private TcpListener? _listener;
     private CancellationTokenSource? _cts;
     private AppSettings _settings = new();
 
@@ -52,28 +52,18 @@ public sealed class LocalWebControlService : IDisposable
         var localIp = GetLocalIpAddress();
         try
         {
-            _listener = new HttpListener();
-            _listener.Prefixes.Add($"http://+:{port}/");
+            _listener = new TcpListener(IPAddress.Any, port);
             _listener.Start();
             ActiveUrl = $"http://{localIp}:{port}/";
         }
-        catch
+        catch (Exception ex)
         {
-            try
-            {
-                _listener?.Close();
-                _listener = new HttpListener();
-                _listener.Prefixes.Add($"http://localhost:{port}/");
-                _listener.Start();
-                ActiveUrl = $"http://localhost:{port}/";
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Could not start local web control server on port {Port}.", port);
-                IsListening = false;
-                ActiveUrl = string.Empty;
-                return;
-            }
+            _logger.LogWarning(ex, "Could not start local web control server on port {Port}.", port);
+            try { _listener?.Stop(); } catch { /* ignore */ }
+            _listener = null;
+            IsListening = false;
+            ActiveUrl = string.Empty;
+            return;
         }
 
         IsListening = true;
@@ -89,35 +79,42 @@ public sealed class LocalWebControlService : IDisposable
         _cts?.Cancel();
         _cts?.Dispose();
         _cts = null;
-        try { _listener?.Stop(); _listener?.Close(); } catch { /* ignore */ }
+        try { _listener?.Stop(); } catch { /* ignore */ }
         _listener = null;
     }
 
     private async Task ListenLoopAsync(CancellationToken ct)
     {
-        while (!ct.IsCancellationRequested && _listener != null && _listener.IsListening)
+        while (!ct.IsCancellationRequested && _listener != null)
         {
             try
             {
-                var ctx = await _listener.GetContextAsync();
-                _ = Task.Run(() => HandleRequestAsync(ctx), ct);
+                var client = await _listener.AcceptTcpClientAsync(ct);
+                _ = Task.Run(() => HandleClientAsync(client, ct), ct);
             }
-            catch (HttpListenerException) { break; }
+            catch (OperationCanceledException) { break; }
+            catch (SocketException) { break; }
             catch (ObjectDisposedException) { break; }
             catch (Exception ex) { _logger.LogDebug(ex, "Web listener error."); }
         }
     }
 
-    private async Task HandleRequestAsync(HttpListenerContext ctx)
+    private async Task HandleClientAsync(TcpClient client, CancellationToken ct)
     {
+        using var clientScope = client;
         try
         {
-            var path = ctx.Request.Url?.AbsolutePath ?? "/";
-            var method = ctx.Request.HttpMethod;
+            client.ReceiveTimeout = 5000;
+            client.SendTimeout = 5000;
+            await using var stream = client.GetStream();
+
+            var (method, path, body) = await ReadHttpRequestAsync(stream, ct);
+            if (string.IsNullOrEmpty(method))
+                return;
 
             if (method == "GET" && path == "/")
             {
-                await WriteResponseAsync(ctx, 200, "text/html; charset=utf-8", BuildMobileHtml());
+                await WriteResponseAsync(stream, 200, "OK", "text/html; charset=utf-8", BuildMobileHtml(), ct);
                 return;
             }
 
@@ -131,21 +128,21 @@ public sealed class LocalWebControlService : IDisposable
                     nextRule = nextRule?.Name ?? "-",
                     nextTime = nextTime?.ToString("HH:mm") ?? "--:--"
                 });
-                await WriteResponseAsync(ctx, 200, "application/json", json);
+                await WriteResponseAsync(stream, 200, "OK", "application/json; charset=utf-8", json, ct);
                 return;
             }
 
             if (method == "POST" && path == "/api/pause")
             {
                 _scheduler.PauseFor(TimeSpan.FromMinutes(15));
-                await WriteResponseAsync(ctx, 200, "application/json", "{\"ok\":true}");
+                await WriteResponseAsync(stream, 200, "OK", "application/json; charset=utf-8", "{\"ok\":true}", ct);
                 return;
             }
 
             if (method == "POST" && path == "/api/resume")
             {
                 _scheduler.Resume();
-                await WriteResponseAsync(ctx, 200, "application/json", "{\"ok\":true}");
+                await WriteResponseAsync(stream, 200, "OK", "application/json; charset=utf-8", "{\"ok\":true}", ct);
                 return;
             }
 
@@ -154,32 +151,33 @@ public sealed class LocalWebControlService : IDisposable
                 var (nextRule, _) = _scheduler.GetNextScheduled();
                 var rule = nextRule ?? _settings.GetActiveProfile().Rules.FirstOrDefault(r => r.IsEnabled);
                 if (rule != null) _ = _scheduler.PlayRuleNowAsync(rule);
-                await WriteResponseAsync(ctx, 200, "application/json", "{\"ok\":true}");
+                await WriteResponseAsync(stream, 200, "OK", "application/json; charset=utf-8", "{\"ok\":true}", ct);
                 return;
             }
 
             if (method == "POST" && path == "/api/tts")
             {
-                using var reader = new StreamReader(ctx.Request.InputStream, Encoding.UTF8);
-                var body = await reader.ReadToEndAsync();
-                var doc = JsonDocument.Parse(body);
-                var text = doc.RootElement.GetProperty("text").GetString() ?? "";
-                if (!string.IsNullOrWhiteSpace(text))
+                if (!string.IsNullOrWhiteSpace(body))
                 {
-                    var wav = Path.Combine(AppPaths.AudioLibraryDirectory, $"remote_tts_{DateTime.Now:yyyyMMdd_HHmmss}.wav");
-                    var actualPath = await _ttsService.SynthesizeToWavAsync(text, wav);
-                    await _duckingEngine.EnqueueAsync(new AnnouncementRequest
+                    var doc = JsonDocument.Parse(body);
+                    var text = doc.RootElement.GetProperty("text").GetString() ?? "";
+                    if (!string.IsNullOrWhiteSpace(text))
                     {
-                        RuleName = "Mobil TTS Anons",
-                        FilePath = actualPath,
-                        IsManual = true
-                    }, _settings.GetActiveProfile().AudioSettings);
+                        var wav = Path.Combine(AppPaths.AudioLibraryDirectory, $"remote_tts_{DateTime.Now:yyyyMMdd_HHmmss}.wav");
+                        var actualPath = await _ttsService.SynthesizeToWavAsync(text, wav);
+                        await _duckingEngine.EnqueueAsync(new AnnouncementRequest
+                        {
+                            RuleName = "Mobil TTS Anons",
+                            FilePath = actualPath,
+                            IsManual = true
+                        }, _settings.GetActiveProfile().AudioSettings);
+                    }
                 }
-                await WriteResponseAsync(ctx, 200, "application/json", "{\"ok\":true}");
+                await WriteResponseAsync(stream, 200, "OK", "application/json; charset=utf-8", "{\"ok\":true}", ct);
                 return;
             }
 
-            await WriteResponseAsync(ctx, 404, "text/plain", "Not Found");
+            await WriteResponseAsync(stream, 404, "Not Found", "text/plain; charset=utf-8", "Not Found", ct);
         }
         catch (Exception ex)
         {
@@ -187,18 +185,112 @@ public sealed class LocalWebControlService : IDisposable
         }
     }
 
-    private static async Task WriteResponseAsync(HttpListenerContext ctx, int status, string contentType, string content)
+    private static async Task<(string Method, string Path, string Body)> ReadHttpRequestAsync(NetworkStream stream, CancellationToken ct)
     {
-        var bytes = Encoding.UTF8.GetBytes(content);
-        ctx.Response.StatusCode = status;
-        ctx.Response.ContentType = contentType;
-        ctx.Response.ContentLength64 = bytes.Length;
-        await ctx.Response.OutputStream.WriteAsync(bytes);
-        ctx.Response.Close();
+        var buffer = new byte[8192];
+        var ms = new MemoryStream();
+        int headerEnd = -1;
+
+        while (headerEnd < 0 && ms.Length < 65536)
+        {
+            int read = await stream.ReadAsync(buffer, ct);
+            if (read <= 0) break;
+            ms.Write(buffer, 0, read);
+            headerEnd = FindHeaderEnd(ms.GetBuffer(), (int)ms.Length);
+        }
+
+        if (headerEnd < 0)
+            return (string.Empty, string.Empty, string.Empty);
+
+        var raw = ms.GetBuffer();
+        var totalLen = (int)ms.Length;
+        var headerText = Encoding.ASCII.GetString(raw, 0, headerEnd);
+        var lines = headerText.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+        if (lines.Length == 0)
+            return (string.Empty, string.Empty, string.Empty);
+
+        var requestParts = lines[0].Split(' ');
+        if (requestParts.Length < 2)
+            return (string.Empty, string.Empty, string.Empty);
+
+        var method = requestParts[0].ToUpperInvariant();
+        var rawTarget = requestParts[1];
+        var queryIdx = rawTarget.IndexOf('?');
+        var path = queryIdx >= 0 ? rawTarget[..queryIdx] : rawTarget;
+
+        int contentLength = 0;
+        for (int i = 1; i < lines.Length; i++)
+        {
+            if (lines[i].StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase) &&
+                int.TryParse(lines[i]["Content-Length:".Length..].Trim(), out var len) && len > 0)
+            {
+                contentLength = Math.Min(len, 1024 * 1024);
+                break;
+            }
+        }
+
+        var body = string.Empty;
+        if (contentLength > 0)
+        {
+            int bodyStart = headerEnd + 4;
+            int alreadyRead = Math.Max(0, totalLen - bodyStart);
+            var bodyBytes = new byte[contentLength];
+            int copied = Math.Min(alreadyRead, contentLength);
+            if (copied > 0)
+                Buffer.BlockCopy(raw, bodyStart, bodyBytes, 0, copied);
+
+            while (copied < contentLength)
+            {
+                int read = await stream.ReadAsync(bodyBytes.AsMemory(copied, contentLength - copied), ct);
+                if (read <= 0) break;
+                copied += read;
+            }
+            body = Encoding.UTF8.GetString(bodyBytes, 0, copied);
+        }
+
+        return (method, path, body);
+    }
+
+    private static int FindHeaderEnd(byte[] data, int length)
+    {
+        for (int i = 0; i <= length - 4; i++)
+        {
+            if (data[i] == '\r' && data[i + 1] == '\n' && data[i + 2] == '\r' && data[i + 3] == '\n')
+                return i;
+        }
+        return -1;
+    }
+
+    private static async Task WriteResponseAsync(
+        NetworkStream stream,
+        int status,
+        string reason,
+        string contentType,
+        string content,
+        CancellationToken ct)
+    {
+        var bodyBytes = Encoding.UTF8.GetBytes(content);
+        var header = $"HTTP/1.1 {status} {reason}\r\n" +
+                     $"Content-Type: {contentType}\r\n" +
+                     $"Content-Length: {bodyBytes.Length}\r\n" +
+                     "Connection: close\r\n\r\n";
+        var headerBytes = Encoding.ASCII.GetBytes(header);
+        await stream.WriteAsync(headerBytes, ct);
+        await stream.WriteAsync(bodyBytes, ct);
+        await stream.FlushAsync(ct);
     }
 
     private static string GetLocalIpAddress()
     {
+        try
+        {
+            using var socket = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, 0);
+            socket.Connect("8.8.8.8", 65530);
+            if (socket.LocalEndPoint is IPEndPoint endPoint && !IPAddress.IsLoopback(endPoint.Address))
+                return endPoint.Address.ToString();
+        }
+        catch { /* fallback below */ }
+
         try
         {
             var host = Dns.GetHostEntry(Dns.GetHostName());
