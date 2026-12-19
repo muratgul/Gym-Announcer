@@ -114,6 +114,8 @@ public class DuckingEngineTests
         public Task<IReadOnlyList<AnnouncementHistoryEntry>> QueryAsync(DateTimeOffset? fromUtc = null, DateTimeOffset? toUtc = null, AnnouncementHistoryStatus? status = null, string? search = null, CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyList<AnnouncementHistoryEntry>>(Entries);
         public Task ExportCsvAsync(string filePath, IEnumerable<AnnouncementHistoryEntry> entries, CancellationToken cancellationToken = default) => Task.CompletedTask;
+        public Task DeleteAsync(Guid id, CancellationToken cancellationToken = default) { Entries.RemoveAll(e => e.Id == id); return Task.CompletedTask; }
+        public Task ClearAsync(CancellationToken cancellationToken = default) { Entries.Clear(); return Task.CompletedTask; }
     }
 
     private sealed class NullNotificationService : INotificationService

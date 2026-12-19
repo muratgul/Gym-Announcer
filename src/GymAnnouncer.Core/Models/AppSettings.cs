@@ -30,6 +30,13 @@ public sealed class ProfileConfig
     public ProfileAutoSwitchConfig? AutoSwitch { get; set; }
 }
 
+public sealed class TtsTemplateItem
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string Title { get; set; } = string.Empty;
+    public string Text { get; set; } = string.Empty;
+}
+
 public sealed class AudioLibraryItem
 {
     public Guid Id { get; set; } = Guid.NewGuid();
@@ -47,6 +54,7 @@ public sealed class AppSettings
 
     public string Language { get; set; } = "tr";
     public AppThemeMode Theme { get; set; } = AppThemeMode.System;
+    public AppAccentColor AccentColor { get; set; } = AppAccentColor.Blue;
     public bool ReducedMotion { get; set; } = false;
 
     public bool AutoStartWithWindows { get; set; } = false;
@@ -60,6 +68,13 @@ public sealed class AppSettings
     public int WebControlPort { get; set; } = 5080;
     public string? WebControlPin { get; set; }
     public int TtsRate { get; set; } = 0;
+    public string? TtsVoiceName { get; set; }
+    public List<TtsTemplateItem> TtsTemplates { get; set; } = new();
+    public double? WindowWidth { get; set; }
+    public double? WindowHeight { get; set; }
+    public double? WindowLeft { get; set; }
+    public double? WindowTop { get; set; }
+    public bool WindowMaximized { get; set; }
     public List<AudioLibraryItem> LibraryFiles { get; set; } = new();
 
     public ProfileConfig GetActiveProfile()

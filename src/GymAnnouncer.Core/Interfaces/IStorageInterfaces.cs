@@ -29,6 +29,8 @@ public interface IHistoryStore
         string? search = null,
         CancellationToken cancellationToken = default);
     Task ExportCsvAsync(string filePath, IEnumerable<AnnouncementHistoryEntry> entries, CancellationToken cancellationToken = default);
+    Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+    Task ClearAsync(CancellationToken cancellationToken = default);
 }
 
 public interface INotificationService

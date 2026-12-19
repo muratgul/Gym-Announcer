@@ -59,6 +59,16 @@ public enum AppThemeMode
     Dark
 }
 
+public enum AppAccentColor
+{
+    Blue,
+    Purple,
+    Green,
+    Orange,
+    Red,
+    Teal
+}
+
 public enum DuckingState
 {
     Idle,

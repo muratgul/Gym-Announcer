@@ -172,13 +172,39 @@
             <!-- Quick Text-to-Speech Announcement -->
             <TextBlock Text="{Binding Loc[DashboardQuickTtsHeader]}" Style="{StaticResource iOSSectionHeader}" />
             <Border Style="{StaticResource iOSCard}">
-                <DockPanel>
-                    <Button Content="{Binding Loc[DashboardSpeakBtn]}" Command="{Binding SpeakQuickTtsCommand}"
-                            Style="{StaticResource iOSPrimaryButton}" DockPanel.Dock="Right" Margin="8,0,0,0" />
-                    <TextBox Text="{Binding QuickTtsText, UpdateSourceTrigger=PropertyChanged}"
-                             Style="{StaticResource iOSTextBox}"
-                             ToolTip="Örn: 34 ABC 123 plakalı aracın sürücüsü resepsiyona bekleniyor." />
-                </DockPanel>
+                <StackPanel>
+                    <DockPanel>
+                        <Button Content="{Binding Loc[DashboardSpeakBtn]}" Command="{Binding SpeakQuickTtsCommand}"
+                                Style="{StaticResource iOSPrimaryButton}" DockPanel.Dock="Right" Margin="8,0,0,0" />
+                        <Button Content="+ Şablon" Command="{Binding SaveQuickTtsAsTemplateCommand}"
+                                Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" Margin="8,0,0,0"
+                                ToolTip="Yazılan metni hızlı şablon olarak kaydet" />
+                        <TextBox Text="{Binding QuickTtsText, UpdateSourceTrigger=PropertyChanged}"
+                                 Style="{StaticResource iOSTextBox}"
+                                 ToolTip="Örn: 34 ABC 123 plakalı aracın sürücüsü resepsiyona bekleniyor." />
+                    </DockPanel>
+                    <ItemsControl ItemsSource="{Binding TtsTemplates}" Margin="0,10,0,0">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="9" Padding="6,4" Margin="0,0,8,6">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Content="{Binding Title}" ToolTip="{Binding Text}"
+                                                Command="{Binding DataContext.SpeakTemplateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource iOSSecondaryButton}" Padding="8,4" FontSize="12" />
+                                        <Button Content="✕"
+                                                Command="{Binding DataContext.DeleteTtsTemplateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource iOSDestructiveButton}" Padding="5,2" FontSize="10" Margin="4,0,0,0" />
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
             </Border>
 
             <!-- Today's Timeline -->

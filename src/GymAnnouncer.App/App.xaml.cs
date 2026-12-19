@@ -22,11 +22,15 @@ public partial class App : System.Windows.Application
     {
         base.OnStartup(e);
 
-        _singleInstance = new SingleInstanceManager();
-        if (!_singleInstance.TryAcquireOrNotifyExisting())
+        int ssArgIndex = Array.FindIndex(e.Args, a => a.Equals("--screenshots", StringComparison.OrdinalIgnoreCase));
+        if (ssArgIndex < 0)
         {
-            Shutdown();
-            return;
+            _singleInstance = new SingleInstanceManager();
+            if (!_singleInstance.TryAcquireOrNotifyExisting())
+            {
+                Shutdown();
+                return;
+            }
         }
 
         Log.Logger = new LoggerConfiguration()
@@ -51,7 +55,8 @@ public partial class App : System.Windows.Application
         var mainWindow = new MainWindow { DataContext = mainVm };
         MainWindow = mainWindow;
 
-        _singleInstance.ActivateRequested += () => Dispatcher.Invoke(ShowMainWindow);
+        if (_singleInstance != null)
+            _singleInstance.ActivateRequested += () => Dispatcher.Invoke(ShowMainWindow);
         tray.OpenRequested += () => Dispatcher.Invoke(ShowMainWindow);
         tray.ExitRequested += () => Dispatcher.Invoke(ExitApplication);
         tray.TogglePauseRequested += () => Dispatcher.Invoke(() =>
@@ -66,7 +71,25 @@ public partial class App : System.Windows.Application
             _ = mainVm.DashboardVm.PlayNextNowCommand.ExecuteAsync(null);
         });
 
+        mainWindow.HotKeyPushToTalkPressed += () => Dispatcher.Invoke(() =>
+        {
+            _ = mainVm.DashboardVm.TogglePushToTalkCommand.ExecuteAsync(null);
+        });
+        mainWindow.HotKeyStopPressed += () => Dispatcher.Invoke(() =>
+        {
+            mainVm.DashboardVm.CancelCurrentAnnouncementCommand.Execute(null);
+        });
+        mainWindow.HotKeyTogglePausePressed += () => Dispatcher.Invoke(() =>
+        {
+            var scheduler = _serviceProvider.GetRequiredService<AnnouncementSchedulerService>();
+            if (scheduler.IsPaused) scheduler.Resume();
+            else scheduler.PauseFor(TimeSpan.FromMinutes(15));
+            tray.UpdatePauseState(scheduler.IsPaused);
+            mainVm.DashboardVm.RefreshAll();
+        });
+
         await mainVm.InitializeAsync();
+        mainWindow.AttachWindowPersistence(mainVm.CurrentSettings, mainVm.SaveWindowBoundsAsync);
 
         bool startMinimized = e.Args.Contains("--minimized", StringComparer.OrdinalIgnoreCase);
         int ssIndex = Array.FindIndex(e.Args, a => a.Equals("--screenshots", StringComparison.OrdinalIgnoreCase));

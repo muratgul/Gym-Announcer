@@ -98,6 +98,45 @@ public sealed class JsonHistoryStore : IHistoryStore
         await File.WriteAllTextAsync(filePath, sb.ToString(), Encoding.UTF8, cancellationToken);
     }
 
+    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        await _lock.WaitAsync(cancellationToken);
+        try
+        {
+            var list = await LoadInternalAsync(cancellationToken);
+            if (list.RemoveAll(e => e.Id == id) > 0)
+            {
+                var json = JsonSerializer.Serialize(list, JsonOptions);
+                await File.WriteAllTextAsync(AppPaths.HistoryFile, json, cancellationToken);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to delete history entry.");
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
+    public async Task ClearAsync(CancellationToken cancellationToken = default)
+    {
+        await _lock.WaitAsync(cancellationToken);
+        try
+        {
+            await File.WriteAllTextAsync(AppPaths.HistoryFile, "[]", cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to clear history.");
+        }
+        finally
+        {
+            _lock.Release();
+        }
+    }
+
     private static string EscapeCsv(string value)
     {
         if (value.Contains(',') || value.Contains('"') || value.Contains('\n'))

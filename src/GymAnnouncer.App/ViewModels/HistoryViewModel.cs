@@ -10,6 +10,7 @@ namespace GymAnnouncer.App.ViewModels;
 
 public sealed class HistoryRowViewModel
 {
+    public Guid Id { get; }
     public string TimeLocal { get; }
     public string RuleName { get; }
     public string FileName { get; }
@@ -19,6 +20,7 @@ public sealed class HistoryRowViewModel
 
     public HistoryRowViewModel(AnnouncementHistoryEntry entry)
     {
+        Id = entry.Id;
         TimeLocal = entry.TimestampUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss");
         RuleName = entry.RuleName;
         FileName = Path.GetFileName(entry.FilePath);
@@ -85,5 +87,32 @@ public sealed partial class HistoryViewModel : ObservableObject
         {
             await _historyStore.ExportCsvAsync(dlg.FileName, _lastEntries);
         }
+    }
+
+    [RelayCommand]
+    private async Task DeleteEntryAsync(HistoryRowViewModel? row)
+    {
+        if (row == null) return;
+        await _historyStore.DeleteAsync(row.Id);
+        Entries.Remove(row);
+        _lastEntries = _lastEntries.Where(e => e.Id != row.Id).ToList();
+    }
+
+    [RelayCommand]
+    private async Task ClearHistoryAsync()
+    {
+        if (Entries.Count == 0) return;
+
+        var result = System.Windows.MessageBox.Show(
+            Loc["HistoryClearConfirm"],
+            Loc["HistoryClearTitle"],
+            System.Windows.MessageBoxButton.YesNo,
+            System.Windows.MessageBoxImage.Warning);
+
+        if (result != System.Windows.MessageBoxResult.Yes) return;
+
+        await _historyStore.ClearAsync();
+        _lastEntries = Array.Empty<AnnouncementHistoryEntry>();
+        Entries.Clear();
     }
 }

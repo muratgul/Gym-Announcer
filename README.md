@@ -35,19 +35,22 @@ GymAnnouncer, spor salonlarında gün boyu çalan arka plan müziğini (Spotify,
   - **Otomatik Sessizlik Kırpma (Auto-Trim)** ile anons başındaki/sonundaki boşlukları atlama.
 - **Esnek Zamanlama Motoru**:
   - Aralıklı (saate hizalı, başlangıçtan veya son anonstan itibaren), belirli saatler ve tek seferlik kurallar.
-  - Slider ile ayarlanabilen aralık/sapma (jitter), seçimli tarih (`DatePicker`) ve saat/dakika seçicileri, gün seçimi, aktif saat aralığı, kampanya tarih aralığı, tekrar sayısı, öncelik ve **tatil günleri takvimi**.
+  - Slider ile ayarlanabilen aralık/sapma (jitter), temaya uyumlu tarih seçici (`DatePicker`) ve saat/dakika seçicileri, gün seçimi, aktif saat aralığı, kampanya tarih aralığı, tekrar sayısı, öncelik ve **tatil günleri takvimi**.
+  - **Kural Kopyalama, Önizleme & Haftalık Program**: Tek tıkla kural çoğaltma, müziği kısmadan ses önizleme ve 7 günlük **Haftalık Anons Programı** görünümü.
   - **Her Menüden Anons Durdurma**: Kiosk modu dahil tüm sekmelerde üst başlıkta görünen anlık çalma göstergesi ve tek tıkla **Durdur / Es Geç** butonu.
   - **Kapanış Geri Sayımı Oluşturucu**: Kapanış saatine 30, 15 ve 5 dakika kala otomatik anons kuralları üretir.
 - **Türkçe Metinden Sese (TTS) & Canlı Mikrofon**:
-  - Doğal Türkçe Neural TTS (`tr-TR-EmelNeural`) + çevrimdışı Windows WinRT Türkçe ses desteği.
-  - Ayarlanabilir **TTS konuşma hızı (`-5`..`+5`)**, kural düzenleyicide **anlık ses önizleme**, ana sayfadan anlık metin anonsu okutma veya **Canlı Mikrofon (Bas-Konuş)** ile müziği kısıp canlı anons yapma.
+  - Doğal Türkçe Neural TTS (`tr-TR-EmelNeural`, `tr-TR-AhmetNeural` — v2 `Sec-MS-GEC` desteği) + çevrimdışı Windows WinRT ve SAPI5 ses desteği.
+  - Ayarlar'dan **seslendirmen seçimi ve anında test**, ayarlanabilir **TTS konuşma hızı (`-5`..`+5`)**, kural düzenleyicide ses önizleme, ana sayfadan **hızlı TTS şablonları** (kaydet/sil/tek tıkla oku) veya **Canlı Mikrofon (Bas-Konuş)**.
 - **Salon Operasyonu & Uzaktan Kontrol**:
-  - **Modern Yerel Ağ Web Paneli (QR Kod & PIN)**: Yönetici izni gerektirmeyen yerel ağ sunucusu; Ayarlar'daki QR kod ile telefondan tek okutmada bağlantı, isteğe bağlı **Web PIN koruması**, koyu/açık tema uyumu.
+  - **Modern Yerel Ağ Web Paneli (QR Kod & PIN)**: Yönetici izni gerektirmeyen yerel ağ sunucusu; Ayarlar'daki tıklanabilir URL veya QR kod ile telefondan tek okutmada bağlantı, isteğe bağlı **Web PIN koruması**, koyu/açık tema uyumu.
   - **Mobil Soundboard & Ses Kontrolü**: Telefondan aktif kuralları tek dokunuşla çalma, çalan anonsu durdurma, anons/kısma yüzdelerini ayarlama ve **Plaka / İsim Çağrısı** şablonlarıyla canlı TTS gönderme.
+  - **Genel Klavye Kısayolları**: `Ctrl+Shift+M` (Bas-Konuş), `Ctrl+Shift+S` (Anonsu Durdur), `Ctrl+Shift+P` (15 Dk Duraklat / Devam Et).
   - **Kiosk Modu & PIN Koruması**: Personel ekranını kilitleme, ayarlara 4–6 haneli PIN ile erişim.
+  - **Geçmiş Yönetimi**: Anons geçmişini arama/filtreleme, CSV'ye aktarma, tekil kayıt silme veya tüm geçmişi temizleme.
   - **Müzik Kesintisi Uyarısı**: Çalışma saatleri içinde arka plan müziği uzun süre susarsa uyarı verme.
-  - **Profiller & Yedekleme**: Tek tıkla profil geçişi, tüm ayar ve ses dosyalarını `.gymann` (zip) olarak dışa/içe aktarma.
-  - **Sistem Tepsisi & Otomatik Başlangıç**: Windows açılışında `--minimized` ile tepside başlama, Türkçe/İngilizce dil ve Açık/Koyu/Sistem tema desteği.
+  - **Profiller (Otomatik Geçiş) & Yedekleme**: Gün ve saate göre **otomatik profil geçişi**, tek tıkla manuel geçiş, tüm ayar ve ses dosyalarını `.gymann` (zip) olarak dışa/içe aktarma.
+  - **Tema, Pencere & Sistem Tepsisi**: Kenar çubuğundan tek tıkla **Sistem / Açık / Koyu** tema geçişi, **6 vurgu rengi paleti**, canlı Windows tema takibi, pencere boyutu/konumu saklama, `--minimized` ile tepside başlama ve Türkçe/İngilizce dil desteği.
 
 ### Derleme, Test ve Yayınlama
 
@@ -79,19 +82,22 @@ GymAnnouncer is a modern **Windows 10/11 (.NET 8 / WPF)** desktop application de
   - **Auto-Trim Silence** to skip leading/trailing silence in announcement files.
 - **Resilient Scheduling Engine**:
   - Interval (clock-aligned, from app start, or from last announcement), specific times, and one-time schedules.
-  - Slider-based interval & jitter controls, `DatePicker` & hour/minute dropdown pickers, day-of-week pills, active time windows, campaign date ranges, repeat count, priority queue, and **holiday calendar**.
+  - Slider-based interval & jitter controls, themed `DatePicker` & hour/minute dropdown pickers, day-of-week pills, active time windows, campaign date ranges, repeat count, priority queue, and **holiday calendar**.
+  - **Rule Duplicate, Preview & Weekly Schedule**: One-click rule cloning, non-ducking audio preview, and a 7-day **Weekly Schedule** overview.
   - **Global Stop / Skip**: Always-accessible now-playing indicator and **Stop / Skip** button in the top header across every tab (including Kiosk mode).
   - **Closing Countdown Generator**: Automatically creates 30, 15, and 5-minute pre-closing announcements.
 - **Text-to-Speech (TTS) & Live Microphone**:
-  - Natural Turkish Neural TTS (`tr-TR-EmelNeural`) with automatic offline Windows WinRT fallback.
-  - Configurable **TTS speech rate (`-5`..`+5`)**, instant **TTS audio preview** in the rule editor, quick-text announcements from the Dashboard, and **Push-to-Talk** live microphone ducking.
+  - Natural Turkish Neural TTS (`tr-TR-EmelNeural`, `tr-TR-AhmetNeural` with v2 `Sec-MS-GEC`) + offline Windows WinRT and SAPI5 voice support.
+  - **Voice selection & instant test** in Settings, configurable **TTS speech rate (`-5`..`+5`)**, instant **TTS audio preview** in the rule editor, **Quick TTS Templates** (save/delete/one-tap speak) on the Dashboard, and **Push-to-Talk** live microphone ducking.
 - **Operations & Remote Control**:
-  - **Modern Local Network Web Panel (QR Code & PIN)**: Zero-config LAN server (no admin rights required), scannable **QR code** in Settings, optional **Web PIN protection**, and automatic light/dark theme support.
+  - **Modern Local Network Web Panel (QR Code & PIN)**: Zero-config LAN server (no admin rights required), clickable URL & scannable **QR code** in Settings, optional **Web PIN protection**, and automatic light/dark theme support.
   - **Mobile Soundboard & Volume Control**: Trigger any enabled rule in one tap, stop active playback, adjust announcement/ducking sliders, and send templated **License Plate / Member Name** TTS calls from any phone on the same Wi-Fi.
+  - **Global Keyboard Shortcuts**: `Ctrl+Shift+M` (Push-to-Talk), `Ctrl+Shift+S` (Stop Announcement), `Ctrl+Shift+P` (Pause 15m / Resume).
   - **Kiosk Mode & PIN Protection**: Lock settings with a 4–6 digit PIN and hide navigation for front-desk staff.
+  - **History Management**: Search/filter playback history, export to CSV, delete individual entries, or clear all history.
   - **Silence Watchdog**: Alerts staff if background music stops unexpectedly during operating hours.
-  - **Profiles & Backup**: One-click profile switching and full `.gymann` (zip) export/import.
-  - **System Tray & Auto-Start**: Starts minimized (`--minimized`) with Windows, supports Turkish/English localization and Light/Dark/System themes.
+  - **Profiles (Auto-Switch) & Backup**: Day/time-based **automatic profile switching**, one-click manual switching, and full `.gymann` (zip) export/import.
+  - **Themes, Window Persistence & System Tray**: Quick **System / Light / Dark** switcher in the sidebar, **6 accent color palettes**, live Windows theme tracking, saved window size/position, `--minimized` startup, and Turkish/English localization.
 
 ### Architecture
 

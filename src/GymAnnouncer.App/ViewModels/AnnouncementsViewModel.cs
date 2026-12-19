@@ -46,6 +46,20 @@ public sealed partial class RuleCardItemViewModel : ObservableObject
     }
 }
 
+public sealed record WeeklyScheduleRuleItem(string RuleName, string TimeSummary);
+
+public sealed class WeeklyScheduleDayViewModel
+{
+    public string DayName { get; }
+    public ObservableCollection<WeeklyScheduleRuleItem> Items { get; } = new();
+    public bool HasItems => Items.Count > 0;
+
+    public WeeklyScheduleDayViewModel(string dayName)
+    {
+        DayName = dayName;
+    }
+}
+
 public sealed partial class AnnouncementsViewModel : ObservableObject
 {
     private readonly AnnouncementSchedulerService _scheduler;
@@ -55,10 +69,12 @@ public sealed partial class AnnouncementsViewModel : ObservableObject
     private AppSettings _settings = new();
 
     public ObservableCollection<RuleCardItemViewModel> Rules { get; } = new();
+    public ObservableCollection<WeeklyScheduleDayViewModel> WeeklyScheduleDays { get; } = new();
     public LocalizationService Loc => LocalizationService.Instance;
 
     [ObservableProperty] private RuleEditorViewModel? _activeEditor;
     [ObservableProperty] private bool _isEmpty;
+    [ObservableProperty] private bool _isWeeklyScheduleVisible;
 
     public AnnouncementsViewModel(
         AnnouncementSchedulerService scheduler,
@@ -87,6 +103,47 @@ public sealed partial class AnnouncementsViewModel : ObservableObject
             Rules.Add(new RuleCardItemViewModel(r, _item => { _ = SaveAndSyncAsync(); }));
         }
         IsEmpty = Rules.Count == 0;
+        RefreshWeeklySchedule();
+    }
+
+    private void RefreshWeeklySchedule()
+    {
+        WeeklyScheduleDays.Clear();
+        var profile = _settings.GetActiveProfile();
+        var days = new (DayOfWeek Day, string Label)[]
+        {
+            (DayOfWeek.Monday, "Pazartesi"),
+            (DayOfWeek.Tuesday, "Salı"),
+            (DayOfWeek.Wednesday, "Çarşamba"),
+            (DayOfWeek.Thursday, "Perşembe"),
+            (DayOfWeek.Friday, "Cuma"),
+            (DayOfWeek.Saturday, "Cumartesi"),
+            (DayOfWeek.Sunday, "Pazar")
+        };
+
+        foreach (var (day, label) in days)
+        {
+            var dayVm = new WeeklyScheduleDayViewModel(label);
+            foreach (var r in profile.Rules.Where(r => r.IsEnabled && (r.DaysOfWeek.Count == 0 || r.DaysOfWeek.Contains(day))).OrderBy(r => r.SortOrder))
+            {
+                var summary = r.ScheduleType switch
+                {
+                    ScheduleType.Interval => $"Her {r.IntervalMinutes} dk",
+                    ScheduleType.SpecificTimes => r.SpecificTimes.Count > 0 ? string.Join(", ", r.SpecificTimes) : "--:--",
+                    ScheduleType.OneTime => r.OneTimeDateTime?.ToLocalTime().ToString("dd.MM HH:mm") ?? "Tek Sefer",
+                    _ => string.Empty
+                };
+                dayVm.Items.Add(new WeeklyScheduleRuleItem(r.Name, summary));
+            }
+            WeeklyScheduleDays.Add(dayVm);
+        }
+    }
+
+    [RelayCommand]
+    private void ToggleWeeklySchedule()
+    {
+        RefreshWeeklySchedule();
+        IsWeeklyScheduleVisible = !IsWeeklyScheduleVisible;
     }
 
     [RelayCommand]
@@ -97,13 +154,13 @@ public sealed partial class AnnouncementsViewModel : ObservableObject
             Name = "Yeni Anons",
             SortOrder = Rules.Count
         };
-        ActiveEditor = new RuleEditorViewModel(newRule, isNew: true, OnEditorSave, () => ActiveEditor = null, _ttsService, _playerService, () => _settings.TtsRate);
+        ActiveEditor = new RuleEditorViewModel(newRule, isNew: true, OnEditorSave, () => ActiveEditor = null, _ttsService, _playerService, () => _settings.TtsRate, () => _settings.TtsVoiceName);
     }
 
     [RelayCommand]
     private void EditRule(RuleCardItemViewModel item)
     {
-        ActiveEditor = new RuleEditorViewModel(item.Rule, isNew: false, OnEditorSave, () => ActiveEditor = null, _ttsService, _playerService, () => _settings.TtsRate);
+        ActiveEditor = new RuleEditorViewModel(item.Rule, isNew: false, OnEditorSave, () => ActiveEditor = null, _ttsService, _playerService, () => _settings.TtsRate, () => _settings.TtsVoiceName);
     }
 
     [RelayCommand]
@@ -124,7 +181,7 @@ public sealed partial class AnnouncementsViewModel : ObservableObject
         {
             var triggerTime = closeTime.AddMinutes(-o.Minutes).ToString("HH:mm");
             var wavPath = Path.Combine(AppPaths.AudioLibraryDirectory, $"closing_{o.Minutes}m.wav");
-            var actualPath = await _ttsService.SynthesizeToWavAsync(o.Text, wavPath);
+            var actualPath = await _ttsService.SynthesizeToWavAsync(o.Text, wavPath, voiceName: _settings.TtsVoiceName, rate: _settings.TtsRate);
 
             profile.Rules.Add(new AnnouncementRule
             {
@@ -155,6 +212,52 @@ public sealed partial class AnnouncementsViewModel : ObservableObject
     private async Task PlayRuleNowAsync(RuleCardItemViewModel item)
     {
         await _scheduler.PlayRuleNowAsync(item.Rule);
+    }
+
+    [RelayCommand]
+    private async Task PreviewRuleAsync(RuleCardItemViewModel item)
+    {
+        var path = item.Rule.AudioPaths.FirstOrDefault(File.Exists);
+        if (string.IsNullOrWhiteSpace(path)) return;
+        await _playerService.PlayAsync(path, 0.85f, null, false, null, CancellationToken.None);
+    }
+
+    [RelayCommand]
+    private async Task DuplicateRuleAsync(RuleCardItemViewModel item)
+    {
+        var profile = _settings.GetActiveProfile();
+        var src = item.Rule;
+        var clone = new AnnouncementRule
+        {
+            Id = Guid.NewGuid(),
+            Name = src.Name + " (Kopya)",
+            IsEnabled = src.IsEnabled,
+            SortOrder = profile.Rules.Count,
+            SourceType = src.SourceType,
+            AudioPaths = new List<string>(src.AudioPaths),
+            SelectionMode = src.SelectionMode,
+            ScheduleType = src.ScheduleType,
+            IntervalMinutes = src.IntervalMinutes,
+            IntervalReference = src.IntervalReference,
+            JitterMinutes = src.JitterMinutes,
+            SpecificTimes = new List<string>(src.SpecificTimes),
+            OneTimeDateTime = src.OneTimeDateTime,
+            DaysOfWeek = new List<DayOfWeek>(src.DaysOfWeek),
+            ActiveStartTime = src.ActiveStartTime,
+            ActiveEndTime = src.ActiveEndTime,
+            StartDate = src.StartDate,
+            EndDate = src.EndDate,
+            RepeatCount = src.RepeatCount,
+            RepeatDelayMs = src.RepeatDelayMs,
+            Priority = src.Priority,
+            VolumeOverride = src.VolumeOverride,
+            DuckLevelOverride = src.DuckLevelOverride,
+            PreJinglePath = src.PreJinglePath,
+            PostJinglePath = src.PostJinglePath
+        };
+        profile.Rules.Add(clone);
+        await SaveAndSyncAsync();
+        RefreshList();
     }
 
     [RelayCommand]

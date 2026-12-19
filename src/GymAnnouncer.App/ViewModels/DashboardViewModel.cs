@@ -44,8 +44,10 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
     [ObservableProperty] private float _otherAudioPeakLevel;
     [ObservableProperty] private bool _isPushToTalkActive;
     [ObservableProperty] private string _quickTtsText = string.Empty;
+    [ObservableProperty] private string _newTemplateTitle = string.Empty;
     [ObservableProperty] private bool _isSilenceAlertVisible;
 
+    public ObservableCollection<TtsTemplateItem> TtsTemplates { get; } = new();
     public ObservableCollection<TimelineItem> TodayTimeline { get; } = new();
     public LocalizationService Loc => LocalizationService.Instance;
 
@@ -77,6 +79,9 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
     public void LoadSettings(AppSettings settings)
     {
         _settings = settings;
+        TtsTemplates.Clear();
+        foreach (var t in settings.TtsTemplates)
+            TtsTemplates.Add(t);
         RefreshAll();
     }
 
@@ -202,7 +207,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
     private void RefreshTimeline()
     {
         TodayTimeline.Clear();
-        foreach (var item in _scheduler.GetTodayTimeline().Take(20))
+        foreach (var item in _scheduler.GetTodayTimeline().Where(i => !i.IsPast).Take(20))
         {
             TodayTimeline.Add(item);
         }
@@ -287,12 +292,48 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         if (string.IsNullOrWhiteSpace(QuickTtsText)) return;
         var text = QuickTtsText.Trim();
         QuickTtsText = string.Empty;
+        await SpeakTtsInternalAsync(text, "Anlık Metin Anonsu");
+    }
 
+    [RelayCommand]
+    private async Task SpeakTemplateAsync(TtsTemplateItem? template)
+    {
+        if (template == null || string.IsNullOrWhiteSpace(template.Text)) return;
+        await SpeakTtsInternalAsync(template.Text, template.Title);
+    }
+
+    [RelayCommand]
+    private async Task SaveQuickTtsAsTemplateAsync()
+    {
+        if (string.IsNullOrWhiteSpace(QuickTtsText)) return;
+        var text = QuickTtsText.Trim();
+        var title = string.IsNullOrWhiteSpace(NewTemplateTitle)
+            ? (text.Length > 22 ? text[..22] + "…" : text)
+            : NewTemplateTitle.Trim();
+
+        var item = new TtsTemplateItem { Title = title, Text = text };
+        _settings.TtsTemplates.Add(item);
+        TtsTemplates.Add(item);
+        NewTemplateTitle = string.Empty;
+        await _settingsStore.SaveAsync(_settings);
+    }
+
+    [RelayCommand]
+    private async Task DeleteTtsTemplateAsync(TtsTemplateItem? template)
+    {
+        if (template == null) return;
+        _settings.TtsTemplates.RemoveAll(t => t.Id == template.Id);
+        TtsTemplates.Remove(template);
+        await _settingsStore.SaveAsync(_settings);
+    }
+
+    private async Task SpeakTtsInternalAsync(string text, string ruleName)
+    {
         var wavPath = Path.Combine(AppPaths.AudioLibraryDirectory, $"quick_tts_{DateTime.Now:yyyyMMdd_HHmmss}.wav");
-        var actualPath = await _ttsService.SynthesizeToWavAsync(text, wavPath, rate: _settings.TtsRate);
+        var actualPath = await _ttsService.SynthesizeToWavAsync(text, wavPath, voiceName: _settings.TtsVoiceName, rate: _settings.TtsRate);
         await _duckingEngine.EnqueueAsync(new AnnouncementRequest
         {
-            RuleName = "Anlık Metin Anonsu",
+            RuleName = ruleName,
             FilePath = actualPath,
             IsManual = true
         }, _settings.GetActiveProfile().AudioSettings);

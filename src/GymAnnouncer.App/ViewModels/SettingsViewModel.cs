@@ -20,16 +20,29 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly AnnouncementSchedulerService _scheduler;
     private readonly WindowsStartupService _startupService;
     private readonly LocalWebControlService _webControlService;
+    private readonly ITtsService _ttsService;
+    private readonly IAudioPlayerService _audioPlayer;
     private readonly Action<AppSettings> _onSettingsReloaded;
     private AppSettings _settings = new();
     private bool _loading;
 
     public ObservableCollection<ProfileConfig> Profiles { get; } = new();
     public ObservableCollection<string> HolidayDates { get; } = new();
+    public IReadOnlyList<string> AvailableTtsVoices { get; }
     public LocalizationService Loc => LocalizationService.Instance;
 
     [ObservableProperty] private ProfileConfig? _activeProfile;
     [ObservableProperty] private string _newProfileName = string.Empty;
+    [ObservableProperty] private bool _autoSwitchEnabled;
+    [ObservableProperty] private string _autoSwitchHour = "08";
+    [ObservableProperty] private string _autoSwitchMinute = "00";
+    [ObservableProperty] private bool _autoSwitchMon = true;
+    [ObservableProperty] private bool _autoSwitchTue = true;
+    [ObservableProperty] private bool _autoSwitchWed = true;
+    [ObservableProperty] private bool _autoSwitchThu = true;
+    [ObservableProperty] private bool _autoSwitchFri = true;
+    [ObservableProperty] private bool _autoSwitchSat = true;
+    [ObservableProperty] private bool _autoSwitchSun = true;
 
     public IReadOnlyList<string> Hours => TimeSelectionHelper.Hours;
     public IReadOnlyList<string> Minutes => TimeSelectionHelper.Minutes;
@@ -50,9 +63,13 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _webControlPin = string.Empty;
     [ObservableProperty] private ImageSource? _webControlQrImage;
     [ObservableProperty] private int _ttsRate;
+    [ObservableProperty] private string? _ttsVoiceName;
+
+    public event Action<AppThemeMode>? ThemeChanged;
 
     [ObservableProperty] private MissedAnnouncementPolicy _missedPolicy;
     [ObservableProperty] private AppThemeMode _theme;
+    [ObservableProperty] private AppAccentColor _accentColor;
     [ObservableProperty] private string _language = "tr";
     [ObservableProperty] private bool _reducedMotion;
     [ObservableProperty] private bool _autoStartWithWindows;
@@ -67,13 +84,18 @@ public sealed partial class SettingsViewModel : ObservableObject
         AnnouncementSchedulerService scheduler,
         WindowsStartupService startupService,
         LocalWebControlService webControlService,
+        ITtsService ttsService,
+        IAudioPlayerService audioPlayer,
         Action<AppSettings> onSettingsReloaded)
     {
         _settingsStore = settingsStore;
         _scheduler = scheduler;
         _startupService = startupService;
         _webControlService = webControlService;
+        _ttsService = ttsService;
+        _audioPlayer = audioPlayer;
         _onSettingsReloaded = onSettingsReloaded;
+        AvailableTtsVoices = _ttsService.GetInstalledVoices();
     }
 
     public void LoadSettings(AppSettings settings)
@@ -84,6 +106,18 @@ public sealed partial class SettingsViewModel : ObservableObject
         Profiles.Clear();
         foreach (var p in settings.Profiles) Profiles.Add(p);
         ActiveProfile = settings.GetActiveProfile();
+
+        var autoSwitch = ActiveProfile.AutoSwitch;
+        AutoSwitchEnabled = autoSwitch?.Enabled ?? false;
+        (AutoSwitchHour, AutoSwitchMinute) = TimeSelectionHelper.SplitTime(autoSwitch?.StartTime, "08", "00");
+        var swDays = autoSwitch?.DaysOfWeek ?? new List<DayOfWeek>();
+        AutoSwitchMon = swDays.Count == 0 || swDays.Contains(DayOfWeek.Monday);
+        AutoSwitchTue = swDays.Count == 0 || swDays.Contains(DayOfWeek.Tuesday);
+        AutoSwitchWed = swDays.Count == 0 || swDays.Contains(DayOfWeek.Wednesday);
+        AutoSwitchThu = swDays.Count == 0 || swDays.Contains(DayOfWeek.Thursday);
+        AutoSwitchFri = swDays.Count == 0 || swDays.Contains(DayOfWeek.Friday);
+        AutoSwitchSat = swDays.Count == 0 || swDays.Contains(DayOfWeek.Saturday);
+        AutoSwitchSun = swDays.Count == 0 || swDays.Contains(DayOfWeek.Sunday);
 
         OperatingHoursEnabled = ActiveProfile.OperatingHours.Enabled;
         OpenTime = ActiveProfile.OperatingHours.OpenTime;
@@ -101,9 +135,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         WebControlUrl = _webControlService.IsListening ? _webControlService.ActiveUrl : string.Empty;
         UpdateQrCode(WebControlUrl);
         TtsRate = Math.Clamp(settings.TtsRate, -5, 5);
+        TtsVoiceName = string.IsNullOrWhiteSpace(settings.TtsVoiceName)
+            ? AvailableTtsVoices.FirstOrDefault()
+            : settings.TtsVoiceName;
 
         MissedPolicy = settings.MissedPolicy;
         Theme = settings.Theme;
+        AccentColor = settings.AccentColor;
         Language = settings.Language;
         ReducedMotion = settings.ReducedMotion;
         AutoStartWithWindows = settings.AutoStartWithWindows;
@@ -157,10 +195,24 @@ public sealed partial class SettingsViewModel : ObservableObject
         _onSettingsReloaded(_settings);
     }
 
+    public void SyncTheme(AppThemeMode mode)
+    {
+        _loading = true;
+        Theme = mode;
+        _loading = false;
+    }
+
     partial void OnThemeChanged(AppThemeMode value)
     {
         if (_loading) return;
-        ThemeManager.ApplyTheme(value, System.Windows.Application.Current.MainWindow);
+        ThemeManager.ApplyTheme(value, AccentColor, System.Windows.Application.Current.MainWindow);
+        ThemeChanged?.Invoke(value);
+    }
+
+    partial void OnAccentColorChanged(AppAccentColor value)
+    {
+        if (_loading) return;
+        ThemeManager.ApplyTheme(Theme, value, System.Windows.Application.Current.MainWindow);
     }
 
     partial void OnLanguageChanged(string value)
@@ -184,8 +236,25 @@ public sealed partial class SettingsViewModel : ObservableObject
         profile.OperatingHours.OpenTime = OpenTime;
         profile.OperatingHours.CloseTime = CloseTime;
 
+        var swDays = new List<DayOfWeek>();
+        if (AutoSwitchMon) swDays.Add(DayOfWeek.Monday);
+        if (AutoSwitchTue) swDays.Add(DayOfWeek.Tuesday);
+        if (AutoSwitchWed) swDays.Add(DayOfWeek.Wednesday);
+        if (AutoSwitchThu) swDays.Add(DayOfWeek.Thursday);
+        if (AutoSwitchFri) swDays.Add(DayOfWeek.Friday);
+        if (AutoSwitchSat) swDays.Add(DayOfWeek.Saturday);
+        if (AutoSwitchSun) swDays.Add(DayOfWeek.Sunday);
+
+        profile.AutoSwitch = new ProfileAutoSwitchConfig
+        {
+            Enabled = AutoSwitchEnabled,
+            StartTime = TimeSelectionHelper.CombineTime(AutoSwitchHour, AutoSwitchMinute),
+            DaysOfWeek = swDays
+        };
+
         _settings.MissedPolicy = MissedPolicy;
         _settings.Theme = Theme;
+        _settings.AccentColor = AccentColor;
         _settings.Language = Language;
         _settings.ReducedMotion = ReducedMotion;
         _settings.AutoStartWithWindows = AutoStartWithWindows;
@@ -195,6 +264,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         _settings.WebControlPort = WebControlPort > 0 ? WebControlPort : 5080;
         _settings.WebControlPin = string.IsNullOrWhiteSpace(WebControlPin) ? null : WebControlPin.Trim();
         _settings.TtsRate = Math.Clamp(TtsRate, -5, 5);
+        _settings.TtsVoiceName = TtsVoiceName;
 
         _webControlService.Configure(_settings);
         WebControlUrl = _webControlService.IsListening ? _webControlService.ActiveUrl : string.Empty;
@@ -237,6 +307,43 @@ public sealed partial class SettingsViewModel : ObservableObject
         if (_loading) return;
         _settings.KioskMode = value;
         _onSettingsReloaded(_settings);
+    }
+
+    [RelayCommand]
+    private async Task TestTtsVoiceAsync()
+    {
+        var tempPath = Path.Combine(Path.GetTempPath(), $"gymann_voice_test_{Guid.NewGuid():N}.wav");
+        var actualPath = await _ttsService.SynthesizeToWavAsync(
+            "Merhaba, bu seslendirmen önizleme testidir.",
+            tempPath,
+            voiceName: TtsVoiceName,
+            rate: TtsRate);
+        try
+        {
+            await _audioPlayer.PlayAsync(actualPath, 0.85f, null, false, null, CancellationToken.None);
+        }
+        finally
+        {
+            try { if (File.Exists(actualPath)) File.Delete(actualPath); } catch { /* ignore */ }
+        }
+    }
+
+    [RelayCommand]
+    private void OpenWebPanel()
+    {
+        if (string.IsNullOrWhiteSpace(WebControlUrl)) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = WebControlUrl,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = ex.Message;
+        }
     }
 
     [RelayCommand]

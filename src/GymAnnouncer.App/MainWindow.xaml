@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:GymAnnouncer.App.ViewModels"
         xmlns:views="clr-namespace:GymAnnouncer.App.Views"
+        xmlns:models="clr-namespace:GymAnnouncer.Core.Models;assembly=GymAnnouncer.Core"
         Title="GymAnnouncer"
         Width="1040" Height="700"
         MinWidth="820" MinHeight="560"
@@ -54,6 +55,28 @@
                     </Border>
                     <TextBlock Text="GymAnnouncer" FontSize="17" FontWeight="Bold"
                                Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <!-- Quick Theme Switcher at Sidebar Bottom -->
+                <StackPanel DockPanel.Dock="Bottom" Margin="8,12,8,4">
+                    <TextBlock Text="{Binding Loc[SettingsThemeLabel]}" Style="{StaticResource iOSCaptionText}"
+                               FontWeight="SemiBold" Margin="4,0,0,6" />
+                    <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="10" Padding="3">
+                        <UniformGrid Columns="3">
+                            <RadioButton Content="💻" ToolTip="{Binding Loc[SettingsThemeSystem]}"
+                                         Style="{StaticResource iOSSegmentedButton}" Padding="6,6"
+                                         IsChecked="{Binding CurrentTheme, Mode=OneWay, Converter={StaticResource EnumEquals}, ConverterParameter=System}"
+                                         Command="{Binding SetThemeCommand}" CommandParameter="{x:Static models:AppThemeMode.System}" />
+                            <RadioButton Content="☀️" ToolTip="{Binding Loc[SettingsThemeLight]}"
+                                         Style="{StaticResource iOSSegmentedButton}" Padding="6,6"
+                                         IsChecked="{Binding CurrentTheme, Mode=OneWay, Converter={StaticResource EnumEquals}, ConverterParameter=Light}"
+                                         Command="{Binding SetThemeCommand}" CommandParameter="{x:Static models:AppThemeMode.Light}" />
+                            <RadioButton Content="🌙" ToolTip="{Binding Loc[SettingsThemeDark]}"
+                                         Style="{StaticResource iOSSegmentedButton}" Padding="6,6"
+                                         IsChecked="{Binding CurrentTheme, Mode=OneWay, Converter={StaticResource EnumEquals}, ConverterParameter=Dark}"
+                                         Command="{Binding SetThemeCommand}" CommandParameter="{x:Static models:AppThemeMode.Dark}" />
+                        </UniformGrid>
+                    </Border>
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Top">

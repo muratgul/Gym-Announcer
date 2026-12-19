@@ -21,6 +21,7 @@ public sealed partial class RuleEditorViewModel : ObservableObject
     private readonly ITtsService? _ttsService;
     private readonly IAudioPlayerService? _audioPlayer;
     private readonly Func<int>? _getTtsRate;
+    private readonly Func<string?>? _getTtsVoice;
 
     public LocalizationService Loc => LocalizationService.Instance;
 
@@ -91,7 +92,8 @@ public sealed partial class RuleEditorViewModel : ObservableObject
         Action onCancel,
         ITtsService? ttsService = null,
         IAudioPlayerService? audioPlayer = null,
-        Func<int>? getTtsRate = null)
+        Func<int>? getTtsRate = null,
+        Func<string?>? getTtsVoice = null)
     {
         _original = rule;
         _isNew = isNew;
@@ -100,6 +102,7 @@ public sealed partial class RuleEditorViewModel : ObservableObject
         _ttsService = ttsService;
         _audioPlayer = audioPlayer;
         _getTtsRate = getTtsRate;
+        _getTtsVoice = getTtsVoice;
 
         Name = rule.Name;
         IsEnabled = rule.IsEnabled;
@@ -325,7 +328,7 @@ public sealed partial class RuleEditorViewModel : ObservableObject
         if (_ttsService == null || string.IsNullOrWhiteSpace(TtsInputText)) return;
         var safeName = $"tts_{DateTime.Now:yyyyMMdd_HHmmss}.wav";
         var dest = Path.Combine(AppPaths.AudioLibraryDirectory, safeName);
-        var actualPath = await _ttsService.SynthesizeToWavAsync(TtsInputText.Trim(), dest, rate: _getTtsRate?.Invoke() ?? 0);
+        var actualPath = await _ttsService.SynthesizeToWavAsync(TtsInputText.Trim(), dest, voiceName: _getTtsVoice?.Invoke(), rate: _getTtsRate?.Invoke() ?? 0);
 
         if (SourceType == AudioSourceType.SingleFile)
             AudioPaths.Clear();
@@ -338,7 +341,7 @@ public sealed partial class RuleEditorViewModel : ObservableObject
     {
         if (_ttsService == null || _audioPlayer == null || string.IsNullOrWhiteSpace(TtsInputText)) return;
         var tempPath = Path.Combine(Path.GetTempPath(), $"gymann_preview_{Guid.NewGuid():N}.wav");
-        var actualPath = await _ttsService.SynthesizeToWavAsync(TtsInputText.Trim(), tempPath, rate: _getTtsRate?.Invoke() ?? 0);
+        var actualPath = await _ttsService.SynthesizeToWavAsync(TtsInputText.Trim(), tempPath, voiceName: _getTtsVoice?.Invoke(), rate: _getTtsRate?.Invoke() ?? 0);
         try
         {
             await _audioPlayer.PlayAsync(actualPath, 0.85f, null, false, null, CancellationToken.None);
@@ -346,6 +349,17 @@ public sealed partial class RuleEditorViewModel : ObservableObject
         finally
         {
             try { if (File.Exists(actualPath)) File.Delete(actualPath); } catch { /* ignore */ }
+        }
+    }
+
+    [RelayCommand]
+    private async Task PreviewRuleAudioAsync()
+    {
+        if (_audioPlayer == null || AudioPaths.Count == 0) return;
+        var first = AudioPaths[0].FullPath;
+        if (File.Exists(first))
+        {
+            await _audioPlayer.PlayAsync(first, 0.85f, null, false, null, CancellationToken.None);
         }
     }
 

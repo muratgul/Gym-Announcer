@@ -197,7 +197,13 @@ public sealed class JsonSettingsStore : ISettingsStore
         {
             SchemaVersion = 1,
             ActiveProfileId = defaultProfile.Id,
-            Profiles = new List<ProfileConfig> { defaultProfile }
+            Profiles = new List<ProfileConfig> { defaultProfile },
+            TtsTemplates = new List<TtsTemplateItem>
+            {
+                new() { Title = "Havlu Kullanımı", Text = "Sayın üyelerimiz, hijyen kuralları gereği ekipmanları kullanırken lütfen havlu seriniz." },
+                new() { Title = "Ağırlıkları Yerine Koy", Text = "Sayın üyelerimiz, kullandığınız ağırlık ve dambılları işiniz bittikten sonra lütfen yerine bırakınız." },
+                new() { Title = "Kapanış Hatırlatma", Text = "Sayın üyelerimiz, salonumuz kısa süre içinde kapanacaktır. Lütfen eşyalarınızı toparlayınız." }
+            }
         };
     }
 }

@@ -13,6 +13,9 @@
         <DockPanel Grid.Row="0" Margin="0,0,0,12">
             <Button Content="+ Yeni Anons" Command="{Binding AddRuleCommand}"
                     Style="{StaticResource iOSPrimaryButton}" DockPanel.Dock="Right" />
+            <Button Content="📅 Haftalık Program" Command="{Binding ToggleWeeklyScheduleCommand}"
+                    Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" Margin="0,0,8,0"
+                    ToolTip="Tüm aktif kuralların haftalık gün ve saat dağılımını görüntüle" />
             <Button Content="🕒 Kapanış Geri Sayımı Oluştur" Command="{Binding GenerateClosingCountdownCommand}"
                     Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" Margin="0,0,8,0"
                     ToolTip="Salon kapanış saatine 30, 15 ve 5 dakika kala otomatik anons kuralları ekler." />
@@ -58,13 +61,19 @@
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
                                     <Button Content="▶" Command="{Binding DataContext.PlayRuleNowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}" Style="{StaticResource iOSCircleIconButton}"
-                                            Margin="0,0,6,0" ToolTip="Şimdi Çal" />
+                                            Margin="0,0,6,0" ToolTip="Şimdi Çal (Ducking ile)" />
+                                    <Button Content="🎧" Command="{Binding DataContext.PreviewRuleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" Style="{StaticResource iOSCircleIconButton}"
+                                            Margin="0,0,6,0" ToolTip="Sesi Önizle (Müziği kısmadan)" />
                                     <Button Content="↑" Command="{Binding DataContext.MoveUpCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}" Style="{StaticResource iOSCircleIconButton}"
                                             Margin="0,0,4,0" ToolTip="Yukarı Taşı" />
                                     <Button Content="↓" Command="{Binding DataContext.MoveDownCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}" Style="{StaticResource iOSCircleIconButton}"
                                             Margin="0,0,8,0" ToolTip="Aşağı Taşı" />
+                                    <Button Content="⧉" Command="{Binding DataContext.DuplicateRuleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" Style="{StaticResource iOSSecondaryButton}"
+                                            Padding="10,7" Margin="0,0,6,0" ToolTip="Kuralı Kopyala" />
                                     <Button Content="Düzenle" Command="{Binding DataContext.EditRuleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                             CommandParameter="{Binding}" Style="{StaticResource iOSSecondaryButton}"
                                             Padding="12,7" Margin="0,0,6,0" />
@@ -164,6 +173,8 @@
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
+                            <Button Content="🎧 Seçili Sesi Önizle" Command="{Binding PreviewRuleAudioCommand}"
+                                    Style="{StaticResource iOSSecondaryButton}" HorizontalAlignment="Left" Margin="0,6,0,0" />
 
                             <TextBlock Text="Zamanlama Tipi" Style="{StaticResource iOSSectionHeader}" Margin="0,12,0,4" />
                             <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="10" Padding="3" Margin="0,0,0,8">
@@ -387,6 +398,57 @@
                                 </Border>
                             </DockPanel>
                         </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Weekly Schedule Modal Overlay -->
+        <Grid Grid.RowSpan="2" Background="{DynamicResource SheetBackdropBrush}"
+              Visibility="{Binding IsWeeklyScheduleVisible, Converter={StaticResource BoolToVis}}">
+            <Border Background="{DynamicResource CardBackgroundBrush}" CornerRadius="18"
+                    Margin="28,24" Padding="22,18" MaxWidth="820">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <DockPanel Grid.Row="0" Margin="0,0,0,14">
+                        <Button Content="Kapat" Command="{Binding ToggleWeeklyScheduleCommand}"
+                                Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" />
+                        <TextBlock Text="📅 Haftalık Anons Programı" FontSize="18" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding WeeklyScheduleDays}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <UniformGrid Columns="2" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="12" Padding="12,10" Margin="0,0,10,10">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding DayName}" FontSize="14" FontWeight="Bold"
+                                                       Foreground="{DynamicResource IosBlueBrush}" Margin="0,0,0,6" />
+                                            <ItemsControl ItemsSource="{Binding Items}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <DockPanel Margin="0,2">
+                                                            <TextBlock Text="{Binding TimeSummary}" DockPanel.Dock="Right"
+                                                                       Style="{StaticResource iOSCaptionText}" FontWeight="SemiBold" Margin="8,0,0,0" />
+                                                            <TextBlock Text="{Binding RuleName}" Style="{StaticResource iOSBodyText}" FontSize="12.5"
+                                                                       TextTrimming="CharacterEllipsis" />
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
                     </ScrollViewer>
                 </Grid>
             </Border>

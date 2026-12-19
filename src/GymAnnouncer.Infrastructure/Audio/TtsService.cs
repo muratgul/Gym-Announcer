@@ -1,6 +1,7 @@
 using System.IO;
 using System.Net.WebSockets;
 using System.Security;
+using System.Security.Cryptography;
 using System.Text;
 using GymAnnouncer.Core.Interfaces;
 using Microsoft.Extensions.Logging;
@@ -10,8 +11,9 @@ namespace GymAnnouncer.Infrastructure.Audio;
 
 public sealed class TtsService : ITtsService
 {
-    private const string EdgeWssUrl =
-        "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=6A5AA1D4EAFF4E9FB37E23D68491D6F4";
+    private const string TrustedClientToken = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
+    private const string EdgeWssBaseUrl =
+        "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=" + TrustedClientToken;
 
     private readonly ILogger<TtsService> _logger;
 
@@ -23,15 +25,35 @@ public sealed class TtsService : ITtsService
     public IReadOnlyList<string> GetInstalledVoices()
     {
         var voices = new List<string> { "tr-TR-EmelNeural (Doğal)", "tr-TR-AhmetNeural (Doğal)" };
+        var seenNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         try
         {
             foreach (var v in WinRtSynth.AllVoices)
-                voices.Add($"{v.DisplayName} ({v.Language})");
+            {
+                if (seenNames.Add(v.DisplayName))
+                    voices.Add($"{v.DisplayName} ({v.Language})");
+            }
         }
         catch (Exception ex)
         {
             _logger.LogDebug(ex, "WinRT voice enumeration failed.");
         }
+
+        try
+        {
+            using var sapi = new System.Speech.Synthesis.SpeechSynthesizer();
+            foreach (var v in sapi.GetInstalledVoices().Where(v => v.Enabled))
+            {
+                if (seenNames.Add(v.VoiceInfo.Name))
+                    voices.Add($"{v.VoiceInfo.Name} ({v.VoiceInfo.Culture.Name})");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "SAPI5 voice enumeration failed.");
+        }
+
         return voices;
     }
 
@@ -46,39 +68,52 @@ public sealed class TtsService : ITtsService
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
 
-        // 1. Try Edge Neural Turkish TTS (natural studio quality) when online
-        try
+        bool wantsNeural = string.IsNullOrWhiteSpace(voiceName) ||
+                           voiceName.Contains("Neural", StringComparison.OrdinalIgnoreCase);
+
+        // 1. Try Edge Neural Turkish TTS when no specific local Windows voice is selected
+        if (wantsNeural)
         {
-            var mp3Path = Path.ChangeExtension(outputPath, ".mp3");
-            var edgeVoice = string.IsNullOrWhiteSpace(voiceName) || !voiceName.Contains("Neural", StringComparison.OrdinalIgnoreCase)
-                ? "tr-TR-EmelNeural"
-                : voiceName.Split(' ')[0];
+            try
+            {
+                var mp3Path = Path.ChangeExtension(outputPath, ".mp3");
+                var edgeVoice = string.IsNullOrWhiteSpace(voiceName)
+                    ? "tr-TR-EmelNeural"
+                    : voiceName.Split(' ')[0];
 
-            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-            timeoutCts.CancelAfter(TimeSpan.FromSeconds(6));
+                using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                timeoutCts.CancelAfter(TimeSpan.FromSeconds(6));
 
-            if (await TrySynthesizeEdgeNeuralAsync(text, mp3Path, edgeVoice, rate, timeoutCts.Token))
-                return mp3Path;
+                if (await TrySynthesizeEdgeNeuralAsync(text, mp3Path, edgeVoice, rate, timeoutCts.Token))
+                {
+                    _logger.LogInformation("TTS synthesized with Edge Neural voice: {Voice}", edgeVoice);
+                    return mp3Path;
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Edge Neural TTS unavailable; falling back to offline Windows TTS.");
+            }
         }
-        catch (Exception ex)
-        {
-            _logger.LogDebug(ex, "Edge Neural TTS unavailable; falling back to offline Windows Turkish TTS.");
-        }
 
-        // 2. Fallback to offline Windows WinRT OneCore Turkish voice (e.g., Microsoft Tolga)
+        // 2. Offline Windows WinRT OneCore voice
         try
         {
             var wavPath = Path.ChangeExtension(outputPath, ".wav");
-            if (await TrySynthesizeWinRtAsync(text, wavPath, rate))
+            if (await TrySynthesizeWinRtAsync(text, wavPath, voiceName, rate))
+            {
+                _logger.LogInformation("TTS synthesized with WinRT voice (requested: {Voice})", voiceName ?? "default");
                 return wavPath;
+            }
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "WinRT TTS failed; falling back to SAPI5.");
+            _logger.LogWarning(ex, "WinRT TTS failed; falling back to SAPI5.");
         }
 
         // 3. Final fallback to SAPI5
-        return await Task.Run(() => SynthesizeSapi(text, outputPath, rate), cancellationToken);
+        _logger.LogInformation("TTS synthesizing with SAPI5 fallback (requested: {Voice})", voiceName ?? "default");
+        return await Task.Run(() => SynthesizeSapi(text, outputPath, voiceName, rate), cancellationToken);
     }
 
     private static async Task<bool> TrySynthesizeEdgeNeuralAsync(
@@ -89,10 +124,14 @@ public sealed class TtsService : ITtsService
         CancellationToken ct)
     {
         using var ws = new ClientWebSocket();
+        ws.Options.SetRequestHeader("Pragma", "no-cache");
+        ws.Options.SetRequestHeader("Cache-Control", "no-cache");
         ws.Options.SetRequestHeader("Origin", "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold");
-        ws.Options.SetRequestHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+        ws.Options.SetRequestHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0");
+        ws.Options.SetRequestHeader("Cookie", $"muid={EdgeTtsDrm.GenerateMuid()};");
 
-        await ws.ConnectAsync(new Uri(EdgeWssUrl), ct);
+        var url = $"{EdgeWssBaseUrl}&Sec-MS-GEC={EdgeTtsDrm.GenerateSecMsGecV2()}&Sec-MS-GEC-Version={EdgeTtsDrm.SecMsGecVersion}";
+        await ws.ConnectAsync(new Uri(url), ct);
 
         var timestamp = DateTime.UtcNow.ToString("R");
         var configMsg =
@@ -168,13 +207,23 @@ public sealed class TtsService : ITtsService
         return true;
     }
 
-    private static async Task<bool> TrySynthesizeWinRtAsync(string text, string wavPath, int rate)
+    private static async Task<bool> TrySynthesizeWinRtAsync(string text, string wavPath, string? voiceName, int rate)
     {
         using var synth = new WinRtSynth();
-        var trVoice = WinRtSynth.AllVoices
+
+        Windows.Media.SpeechSynthesis.VoiceInformation? matched = null;
+        if (!string.IsNullOrWhiteSpace(voiceName) && !voiceName.Contains("Neural", StringComparison.OrdinalIgnoreCase))
+        {
+            matched = WinRtSynth.AllVoices.FirstOrDefault(v =>
+                voiceName.StartsWith(v.DisplayName, StringComparison.OrdinalIgnoreCase));
+            if (matched == null)
+                return false; // Selected voice is likely SAPI5-only; let SAPI5 handle it
+        }
+
+        matched ??= WinRtSynth.AllVoices
             .FirstOrDefault(v => v.Language.StartsWith("tr", StringComparison.OrdinalIgnoreCase));
-        if (trVoice != null)
-            synth.Voice = trVoice;
+        if (matched != null)
+            synth.Voice = matched;
 
         synth.Options.SpeakingRate = Math.Clamp(1.0 + rate * 0.1, 0.5, 2.0);
         using var stream = await synth.SynthesizeTextToStreamAsync(text);
@@ -184,14 +233,24 @@ public sealed class TtsService : ITtsService
         return true;
     }
 
-    private static string SynthesizeSapi(string text, string outputPath, int rate)
+    private static string SynthesizeSapi(string text, string outputPath, string? voiceName, int rate)
     {
         var wavPath = Path.ChangeExtension(outputPath, ".wav");
         using var synth = new System.Speech.Synthesis.SpeechSynthesizer();
-        var trVoice = synth.GetInstalledVoices()
-            .FirstOrDefault(v => v.Enabled && v.VoiceInfo.Culture.TwoLetterISOLanguageName.Equals("tr", StringComparison.OrdinalIgnoreCase));
-        if (trVoice != null)
-            synth.SelectVoice(trVoice.VoiceInfo.Name);
+        var installed = synth.GetInstalledVoices().Where(v => v.Enabled).ToList();
+
+        System.Speech.Synthesis.InstalledVoice? matched = null;
+        if (!string.IsNullOrWhiteSpace(voiceName) && !voiceName.Contains("Neural", StringComparison.OrdinalIgnoreCase))
+        {
+            matched = installed.FirstOrDefault(v =>
+                voiceName.StartsWith(v.VoiceInfo.Name, StringComparison.OrdinalIgnoreCase));
+        }
+
+        matched ??= installed.FirstOrDefault(v =>
+            v.VoiceInfo.Culture.TwoLetterISOLanguageName.Equals("tr", StringComparison.OrdinalIgnoreCase));
+
+        if (matched != null)
+            synth.SelectVoice(matched.VoiceInfo.Name);
 
         synth.Rate = Math.Clamp(rate, -5, 5);
         synth.SetOutputToWaveFile(wavPath);

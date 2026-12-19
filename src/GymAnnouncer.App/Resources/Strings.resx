@@ -84,6 +84,13 @@
   <data name="SettingsThemeSystem" xml:space="preserve"><value>Sistem</value></data>
   <data name="SettingsThemeLight" xml:space="preserve"><value>Açık</value></data>
   <data name="SettingsThemeDark" xml:space="preserve"><value>Koyu</value></data>
+  <data name="SettingsAccentLabel" xml:space="preserve"><value>Vurgu Rengi</value></data>
+  <data name="Accent_Blue" xml:space="preserve"><value>Mavi (Varsayılan)</value></data>
+  <data name="Accent_Purple" xml:space="preserve"><value>Mor</value></data>
+  <data name="Accent_Green" xml:space="preserve"><value>Yeşil</value></data>
+  <data name="Accent_Orange" xml:space="preserve"><value>Turuncu</value></data>
+  <data name="Accent_Red" xml:space="preserve"><value>Kırmızı</value></data>
+  <data name="Accent_Teal" xml:space="preserve"><value>Turkuaz</value></data>
   <data name="SettingsLanguageLabel" xml:space="preserve"><value>Arayüz Dili</value></data>
   <data name="SettingsAutoStart" xml:space="preserve"><value>Windows ile Otomatik Başlat</value></data>
   <data name="SettingsStartMinimized" xml:space="preserve"><value>Sistem Tepsisinde Simge Durumunda Başlat</value></data>
@@ -104,6 +111,9 @@
   <data name="HistoryPlayed" xml:space="preserve"><value>Çalındı</value></data>
   <data name="HistorySkipped" xml:space="preserve"><value>Atlandı</value></data>
   <data name="HistoryError" xml:space="preserve"><value>Hata</value></data>
+  <data name="HistoryClear" xml:space="preserve"><value>Temizle</value></data>
+  <data name="HistoryClearTitle" xml:space="preserve"><value>Geçmişi Temizle</value></data>
+  <data name="HistoryClearConfirm" xml:space="preserve"><value>Tüm anons geçmişi kalıcı olarak silinecek. Devam etmek istiyor musunuz?</value></data>
   <data name="AudioLevelsHeader" xml:space="preserve"><value>SEVİYELER VE GEÇİŞLER</value></data>
   <data name="AudioDuckLevel" xml:space="preserve"><value>Kısma Seviyesi</value></data>
   <data name="AudioAnnounceVol" xml:space="preserve"><value>Anons Ses Seviyesi</value></data>

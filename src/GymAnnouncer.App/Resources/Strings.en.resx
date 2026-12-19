@@ -84,6 +84,13 @@
   <data name="SettingsThemeSystem" xml:space="preserve"><value>System</value></data>
   <data name="SettingsThemeLight" xml:space="preserve"><value>Light</value></data>
   <data name="SettingsThemeDark" xml:space="preserve"><value>Dark</value></data>
+  <data name="SettingsAccentLabel" xml:space="preserve"><value>Accent Color</value></data>
+  <data name="Accent_Blue" xml:space="preserve"><value>Blue (Default)</value></data>
+  <data name="Accent_Purple" xml:space="preserve"><value>Purple</value></data>
+  <data name="Accent_Green" xml:space="preserve"><value>Green</value></data>
+  <data name="Accent_Orange" xml:space="preserve"><value>Orange</value></data>
+  <data name="Accent_Red" xml:space="preserve"><value>Red</value></data>
+  <data name="Accent_Teal" xml:space="preserve"><value>Teal</value></data>
   <data name="SettingsLanguageLabel" xml:space="preserve"><value>Interface Language</value></data>
   <data name="SettingsAutoStart" xml:space="preserve"><value>Start Automatically with Windows</value></data>
   <data name="SettingsStartMinimized" xml:space="preserve"><value>Start Minimized to System Tray</value></data>
@@ -104,6 +111,9 @@
   <data name="HistoryPlayed" xml:space="preserve"><value>Played</value></data>
   <data name="HistorySkipped" xml:space="preserve"><value>Skipped</value></data>
   <data name="HistoryError" xml:space="preserve"><value>Error</value></data>
+  <data name="HistoryClear" xml:space="preserve"><value>Clear</value></data>
+  <data name="HistoryClearTitle" xml:space="preserve"><value>Clear History</value></data>
+  <data name="HistoryClearConfirm" xml:space="preserve"><value>All announcement history will be permanently deleted. Do you want to continue?</value></data>
   <data name="AudioLevelsHeader" xml:space="preserve"><value>LEVELS &amp; FADES</value></data>
   <data name="AudioDuckLevel" xml:space="preserve"><value>Ducking Level</value></data>
   <data name="AudioAnnounceVol" xml:space="preserve"><value>Announcement Volume</value></data>

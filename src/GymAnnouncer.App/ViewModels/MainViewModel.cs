@@ -37,6 +37,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private NavPage _currentPage = NavPage.Dashboard;
     [ObservableProperty] private object? _currentViewModel;
     [ObservableProperty] private string _pageTitle = string.Empty;
+    [ObservableProperty] private AppThemeMode _currentTheme = AppThemeMode.System;
 
     [ObservableProperty] private bool _isKioskMode;
     [ObservableProperty] private bool _isPinPromptVisible;
@@ -69,10 +70,29 @@ public sealed partial class MainViewModel : ObservableObject
         AnnouncementsVm = new AnnouncementsViewModel(scheduler, settingsStore, playerService, ttsService);
         AudioSettingsVm = new AudioSettingsViewModel(sessionService, duckingEngine, settingsStore, scheduler);
         HistoryVm = new HistoryViewModel(historyStore);
-        SettingsVm = new SettingsViewModel(settingsStore, scheduler, startupService, webControlService, OnSettingsReloaded);
+        SettingsVm = new SettingsViewModel(settingsStore, scheduler, startupService, webControlService, ttsService, playerService, OnSettingsReloaded);
+        SettingsVm.ThemeChanged += mode => CurrentTheme = mode;
+
+        _scheduler.ProfileAutoSwitched += (_, _) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            ApplyLoadedSettings(_settings);
+            _ = _settingsStore.SaveAsync(_settings);
+        });
 
         CurrentViewModel = DashboardVm;
         PageTitle = Loc["NavDashboard"];
+    }
+
+    public AppSettings CurrentSettings => _settings;
+
+    public async Task SaveWindowBoundsAsync(double left, double top, double width, double height, bool isMaximized)
+    {
+        _settings.WindowLeft = left;
+        _settings.WindowTop = top;
+        _settings.WindowWidth = width;
+        _settings.WindowHeight = height;
+        _settings.WindowMaximized = isMaximized;
+        await _settingsStore.SaveAsync(_settings);
     }
 
     public async Task InitializeAsync()
@@ -97,7 +117,8 @@ public sealed partial class MainViewModel : ObservableObject
         if (IsKioskMode) SwitchPage(NavPage.Dashboard);
         _webControlService.Configure(settings);
         LocalizationService.Instance.SetLanguage(settings.Language);
-        ThemeManager.ApplyTheme(settings.Theme, System.Windows.Application.Current?.MainWindow);
+        CurrentTheme = settings.Theme;
+        ThemeManager.ApplyTheme(settings.Theme, settings.AccentColor, System.Windows.Application.Current?.MainWindow);
         _trayService.RefreshLocalization();
 
         DashboardVm.LoadSettings(settings);
@@ -154,6 +175,16 @@ public sealed partial class MainViewModel : ObservableObject
             NavPage.Settings => Loc["NavSettings"],
             _ => Loc["NavDashboard"]
         };
+    }
+
+    [RelayCommand]
+    private async Task SetThemeAsync(AppThemeMode mode)
+    {
+        _settings.Theme = mode;
+        CurrentTheme = mode;
+        ThemeManager.ApplyTheme(mode, _settings.AccentColor, System.Windows.Application.Current?.MainWindow);
+        SettingsVm.SyncTheme(mode);
+        await _settingsStore.SaveAsync(_settings);
     }
 
     [RelayCommand]
