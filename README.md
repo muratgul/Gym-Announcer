@@ -35,13 +35,15 @@ GymAnnouncer, spor salonlarında gün boyu çalan arka plan müziğini (Spotify,
   - **Otomatik Sessizlik Kırpma (Auto-Trim)** ile anons başındaki/sonundaki boşlukları atlama.
 - **Esnek Zamanlama Motoru**:
   - Aralıklı (saate hizalı, başlangıçtan veya son anonstan itibaren), belirli saatler ve tek seferlik kurallar.
-  - Gün seçimi, aktif saat aralığı, kampanya tarih aralığı, sapma (jitter), tekrar sayısı, öncelik ve **tatil günleri takvimi**.
+  - Slider ile ayarlanabilen aralık/sapma (jitter), seçimli tarih (`DatePicker`) ve saat/dakika seçicileri, gün seçimi, aktif saat aralığı, kampanya tarih aralığı, tekrar sayısı, öncelik ve **tatil günleri takvimi**.
+  - **Her Menüden Anons Durdurma**: Kiosk modu dahil tüm sekmelerde üst başlıkta görünen anlık çalma göstergesi ve tek tıkla **Durdur / Es Geç** butonu.
   - **Kapanış Geri Sayımı Oluşturucu**: Kapanış saatine 30, 15 ve 5 dakika kala otomatik anons kuralları üretir.
 - **Türkçe Metinden Sese (TTS) & Canlı Mikrofon**:
   - Doğal Türkçe Neural TTS (`tr-TR-EmelNeural`) + çevrimdışı Windows WinRT Türkçe ses desteği.
-  - Ana sayfadan anlık metin anonsu okutma veya **Canlı Mikrofon (Bas-Konuş)** ile müziği kısıp canlı anons yapma.
+  - Ayarlanabilir **TTS konuşma hızı (`-5`..`+5`)**, kural düzenleyicide **anlık ses önizleme**, ana sayfadan anlık metin anonsu okutma veya **Canlı Mikrofon (Bas-Konuş)** ile müziği kısıp canlı anons yapma.
 - **Salon Operasyonu & Uzaktan Kontrol**:
-  - **Yerel Ağ Web Paneli**: Aynı Wi-Fi üzerindeki telefondan duraklatma, devam ettirme, sonraki anonsu çalma ve canlı TTS gönderme.
+  - **Modern Yerel Ağ Web Paneli (QR Kod & PIN)**: Yönetici izni gerektirmeyen yerel ağ sunucusu; Ayarlar'daki QR kod ile telefondan tek okutmada bağlantı, isteğe bağlı **Web PIN koruması**, koyu/açık tema uyumu.
+  - **Mobil Soundboard & Ses Kontrolü**: Telefondan aktif kuralları tek dokunuşla çalma, çalan anonsu durdurma, anons/kısma yüzdelerini ayarlama ve **Plaka / İsim Çağrısı** şablonlarıyla canlı TTS gönderme.
   - **Kiosk Modu & PIN Koruması**: Personel ekranını kilitleme, ayarlara 4–6 haneli PIN ile erişim.
   - **Müzik Kesintisi Uyarısı**: Çalışma saatleri içinde arka plan müziği uzun süre susarsa uyarı verme.
   - **Profiller & Yedekleme**: Tek tıkla profil geçişi, tüm ayar ve ses dosyalarını `.gymann` (zip) olarak dışa/içe aktarma.
@@ -77,13 +79,15 @@ GymAnnouncer is a modern **Windows 10/11 (.NET 8 / WPF)** desktop application de
   - **Auto-Trim Silence** to skip leading/trailing silence in announcement files.
 - **Resilient Scheduling Engine**:
   - Interval (clock-aligned, from app start, or from last announcement), specific times, and one-time schedules.
-  - Day-of-week pills, active time windows, campaign date ranges, random jitter, repeat count, priority queue, and **holiday calendar**.
+  - Slider-based interval & jitter controls, `DatePicker` & hour/minute dropdown pickers, day-of-week pills, active time windows, campaign date ranges, repeat count, priority queue, and **holiday calendar**.
+  - **Global Stop / Skip**: Always-accessible now-playing indicator and **Stop / Skip** button in the top header across every tab (including Kiosk mode).
   - **Closing Countdown Generator**: Automatically creates 30, 15, and 5-minute pre-closing announcements.
 - **Text-to-Speech (TTS) & Live Microphone**:
   - Natural Turkish Neural TTS (`tr-TR-EmelNeural`) with automatic offline Windows WinRT fallback.
-  - Instant quick-text announcements from the Dashboard and **Push-to-Talk** live microphone ducking.
+  - Configurable **TTS speech rate (`-5`..`+5`)**, instant **TTS audio preview** in the rule editor, quick-text announcements from the Dashboard, and **Push-to-Talk** live microphone ducking.
 - **Operations & Remote Control**:
-  - **Local Network Web Panel**: Control playback, pause/resume, and trigger live TTS announcements from any phone on the same Wi-Fi.
+  - **Modern Local Network Web Panel (QR Code & PIN)**: Zero-config LAN server (no admin rights required), scannable **QR code** in Settings, optional **Web PIN protection**, and automatic light/dark theme support.
+  - **Mobile Soundboard & Volume Control**: Trigger any enabled rule in one tap, stop active playback, adjust announcement/ducking sliders, and send templated **License Plate / Member Name** TTS calls from any phone on the same Wi-Fi.
   - **Kiosk Mode & PIN Protection**: Lock settings with a 4–6 digit PIN and hide navigation for front-desk staff.
   - **Silence Watchdog**: Alerts staff if background music stops unexpectedly during operating hours.
   - **Profiles & Backup**: One-click profile switching and full `.gymann` (zip) export/import.
