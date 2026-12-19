@@ -58,6 +58,8 @@ public sealed class AppSettings
     public bool KioskMode { get; set; } = false;
     public bool WebControlEnabled { get; set; } = false;
     public int WebControlPort { get; set; } = 5080;
+    public string? WebControlPin { get; set; }
+    public int TtsRate { get; set; } = 0;
     public List<AudioLibraryItem> LibraryFiles { get; set; } = new();
 
     public ProfileConfig GetActiveProfile()

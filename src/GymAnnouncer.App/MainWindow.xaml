@@ -120,7 +120,24 @@
                 <Button Content="✕" Click="CloseButton_Click" Style="{StaticResource WindowCloseButton}" ToolTip="Sistem Tepsisine Küçült" />
             </StackPanel>
 
-            <TextBlock Grid.Row="1" Text="{Binding PageTitle}" Style="{StaticResource iOSLargeTitle}" Margin="0,0,8,16" />
+            <DockPanel Grid.Row="1" Margin="0,0,8,16">
+                <Border DockPanel.Dock="Right"
+                        Visibility="{Binding DashboardVm.IsPlayingNow, Converter={StaticResource BoolToVis}}"
+                        Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource IosBlueBrush}" BorderThickness="1.5"
+                        CornerRadius="12" Padding="10,6" VerticalAlignment="Center">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="🔊" VerticalAlignment="Center" Margin="0,0,6,0" />
+                        <TextBlock Text="{Binding DashboardVm.CurrentRuleName}" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"
+                                   MaxWidth="200" TextTrimming="CharacterEllipsis" Margin="0,0,10,0" />
+                        <Button Content="{Binding Loc[StopCurrentAnnouncement]}"
+                                Command="{Binding DashboardVm.CancelCurrentAnnouncementCommand}"
+                                Style="{StaticResource iOSDestructiveButton}" Padding="10,5" FontSize="12" />
+                    </StackPanel>
+                </Border>
+                <TextBlock Text="{Binding PageTitle}" Style="{StaticResource iOSLargeTitle}" VerticalAlignment="Center" />
+            </DockPanel>
             <ContentControl Grid.Row="2" Content="{Binding CurrentViewModel}" />
         </Grid>
 

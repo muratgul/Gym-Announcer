@@ -53,4 +53,58 @@
   <data name="PinLockedTitle" xml:space="preserve"><value>Ayarlar Kilitli</value></data>
   <data name="PinPrompt" xml:space="preserve"><value>Devam etmek için PIN kodunu girin:</value></data>
   <data name="Unlock" xml:space="preserve"><value>Kilidi Aç</value></data>
+  <data name="Enum_Sequential" xml:space="preserve"><value>Sıralı</value></data>
+  <data name="Enum_Random" xml:space="preserve"><value>Rastgele</value></data>
+  <data name="Enum_ShuffleBag" xml:space="preserve"><value>Karışık (Tekrarsız)</value></data>
+  <data name="Enum_AlignToClock" xml:space="preserve"><value>Saat Başına Hizalı (:00, :30)</value></data>
+  <data name="Enum_FromAppStart" xml:space="preserve"><value>Uygulama Açılışından İtibaren</value></data>
+  <data name="Enum_FromLastAnnouncement" xml:space="preserve"><value>Son Anonstan İtibaren</value></data>
+  <data name="RuleIntervalLabel" xml:space="preserve"><value>Aralık (dakika)</value></data>
+  <data name="RuleJitterLabel" xml:space="preserve"><value>Sapma / Jitter (± dk)</value></data>
+  <data name="RuleJitterTooltip" xml:space="preserve"><value>Anonsların her seferinde tam aynı dakikada çalmaması için ±X dakika rastgele sapma ekler.</value></data>
+  <data name="RuleIntervalRefLabel" xml:space="preserve"><value>Aralık Referansı</value></data>
+  <data name="RuleIntervalRefTooltip" xml:space="preserve"><value>Saat Başına Hizalı: Tam saatlere hizalar (:00, :30). Uygulama Açılışından: Açılıştan itibaren sayar. Son Anonstan: Son anonstan itibaren sayar.</value></data>
+  <data name="RuleAdvancedHeader" xml:space="preserve"><value>Gelişmiş (Tekrar, Öncelik, Ses &amp; Jingle)</value></data>
+  <data name="RuleAdvancedTooltip" xml:space="preserve"><value>Bu kurala özel tekrar sayısı, çakışma önceliği, ses/kısma yüzdesi ve anons öncesi/sonrası jingle ayarlarını belirleyebilirsiniz.</value></data>
+  <data name="RuleRepeatLabel" xml:space="preserve"><value>Tekrar</value></data>
+  <data name="RuleRepeatTooltip" xml:space="preserve"><value>Anons tetiklendiğinde ses dosyasının art arda kaç kez çalınacağını belirler (örn. 1 = tek sefer, 2 = peş peşe 2 kez).</value></data>
+  <data name="RulePriorityLabel" xml:space="preserve"><value>Öncelik</value></data>
+  <data name="RulePriorityTooltip" xml:space="preserve"><value>Birden fazla anons aynı anda tetiklendiğinde yüksek öncelikli (büyük sayı) kural önce çalınır.</value></data>
+  <data name="RuleVolumeLabel" xml:space="preserve"><value>Ses % (boş=genel)</value></data>
+  <data name="RuleVolumeTooltip" xml:space="preserve"><value>Bu anonsun ses seviyesini (0-100) belirler. Boş bırakılırsa Ses Ayarları'ndaki genel anons sesi kullanılır.</value></data>
+  <data name="RuleDuckLabel" xml:space="preserve"><value>Kısma % (boş=genel)</value></data>
+  <data name="RuleDuckTooltip" xml:space="preserve"><value>Anons sırasında arka plan müziğinin hangi yüzdeye kısılacağını (0-100) belirler. Boş bırakılırsa genel ayar kullanılır.</value></data>
+  <data name="RulePreJingleBtn" xml:space="preserve"><value>Ön Jingle Seç</value></data>
+  <data name="RulePostJingleBtn" xml:space="preserve"><value>Son Jingle Seç</value></data>
+  <data name="RuleJingleTooltip" xml:space="preserve"><value>Ön Jingle anons başlamadan hemen önce, Son Jingle ise anons bittikten hemen sonra çalınan kısa giriş/çıkış sesidir.</value></data>
+  <data name="SettingsProfilesHeader" xml:space="preserve"><value>PROFİLLER</value></data>
+  <data name="SettingsOperatingHoursHeader" xml:space="preserve"><value>SALON ÇALIŞMA SAATLERİ</value></data>
+  <data name="SettingsGeneralHeader" xml:space="preserve"><value>GENEL VE GÖRÜNÜM</value></data>
+  <data name="SettingsThemeLabel" xml:space="preserve"><value>Tema</value></data>
+  <data name="SettingsThemeSystem" xml:space="preserve"><value>Sistem</value></data>
+  <data name="SettingsThemeLight" xml:space="preserve"><value>Açık</value></data>
+  <data name="SettingsThemeDark" xml:space="preserve"><value>Koyu</value></data>
+  <data name="SettingsLanguageLabel" xml:space="preserve"><value>Arayüz Dili</value></data>
+  <data name="SettingsAutoStart" xml:space="preserve"><value>Windows ile Otomatik Başlat</value></data>
+  <data name="SettingsStartMinimized" xml:space="preserve"><value>Sistem Tepsisinde Simge Durumunda Başlat</value></data>
+  <data name="SettingsReducedMotion" xml:space="preserve"><value>Azaltılmış Hareket (Animasyonları Kapat)</value></data>
+  <data name="SettingsKioskMode" xml:space="preserve"><value>Kiosk Modu (Kenar Çubuğunu Gizle ve Kilitle)</value></data>
+  <data name="SettingsWebControlHeader" xml:space="preserve"><value>TELEFONDAN KONTROL (YEREL AĞ)</value></data>
+  <data name="SettingsWebControlEnable" xml:space="preserve"><value>Yerel Ağ Web Panelini Etkinleştir</value></data>
+  <data name="SettingsSecurityHeader" xml:space="preserve"><value>GÜVENLİK VE YEDEKLEME</value></data>
+  <data name="StopCurrentAnnouncement" xml:space="preserve"><value>⏹️ Durdur / Es Geç</value></data>
+  <data name="SettingsTtsRate" xml:space="preserve"><value>TTS Konuşma Hızı (-5 Yavaş / +5 Hızlı)</value></data>
+  <data name="SettingsWebPinTooltip" xml:space="preserve"><value>İsteğe bağlı: Mobil web paneline girişte PIN sorulmasını sağlar (boş bırakılırsa şifresiz açılır).</value></data>
+  <data name="SettingsWebQrHint" xml:space="preserve"><value>Telefon kameranızla QR kodu okutarak kontrol panelini doğrudan açabilirsiniz.</value></data>
+  <data name="DashboardQuickTtsHeader" xml:space="preserve"><value>ANLIK METİN ANONSU (TTS)</value></data>
+  <data name="DashboardSpeakBtn" xml:space="preserve"><value>📢 Anonsu Oku</value></data>
+  <data name="DashboardSilenceAlert" xml:space="preserve"><value>⚠️ Salonda belirlenen süredir arka plan müziği algılanamıyor.</value></data>
+  <data name="HistoryRefresh" xml:space="preserve"><value>Yenile</value></data>
+  <data name="HistoryAll" xml:space="preserve"><value>Tümü</value></data>
+  <data name="HistoryPlayed" xml:space="preserve"><value>Çalındı</value></data>
+  <data name="HistorySkipped" xml:space="preserve"><value>Atlandı</value></data>
+  <data name="HistoryError" xml:space="preserve"><value>Hata</value></data>
+  <data name="AudioLevelsHeader" xml:space="preserve"><value>SEVİYELER VE GEÇİŞLER</value></data>
+  <data name="AudioDuckLevel" xml:space="preserve"><value>Kısma Seviyesi</value></data>
+  <data name="AudioAnnounceVol" xml:space="preserve"><value>Anons Ses Seviyesi</value></data>
 </root>

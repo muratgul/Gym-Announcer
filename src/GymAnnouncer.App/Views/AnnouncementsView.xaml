@@ -128,14 +128,20 @@
                             <DockPanel Margin="0,0,0,6">
                                 <Button Content="Gözat..." Command="{Binding BrowseAudioCommand}"
                                         Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" />
-                                <ComboBox SelectedItem="{Binding SelectionMode}" Margin="0,0,8,0" VerticalContentAlignment="Center">
-                                    <models:FileSelectionMode>Sequential</models:FileSelectionMode>
-                                    <models:FileSelectionMode>Random</models:FileSelectionMode>
-                                    <models:FileSelectionMode>ShuffleBag</models:FileSelectionMode>
+                                <ComboBox SelectedValue="{Binding SelectionMode}" SelectedValuePath="Tag"
+                                          Margin="0,0,8,0" VerticalContentAlignment="Center">
+                                    <ComboBoxItem Content="{Binding [Enum_Sequential], Source={x:Static svc:LocalizationService.Instance}}"
+                                                  Tag="{x:Static models:FileSelectionMode.Sequential}" />
+                                    <ComboBoxItem Content="{Binding [Enum_Random], Source={x:Static svc:LocalizationService.Instance}}"
+                                                  Tag="{x:Static models:FileSelectionMode.Random}" />
+                                    <ComboBoxItem Content="{Binding [Enum_ShuffleBag], Source={x:Static svc:LocalizationService.Instance}}"
+                                                  Tag="{x:Static models:FileSelectionMode.ShuffleBag}" />
                                 </ComboBox>
                             </DockPanel>
 
                             <DockPanel Margin="0,6,0,6">
+                                <Button Content="🔊 Önizle" Command="{Binding PreviewTtsAudioCommand}"
+                                        Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" Margin="6,0,0,0" />
                                 <Button Content="🎙️ Metinden WAV Üret" Command="{Binding GenerateTtsAudioCommand}"
                                         Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" Margin="8,0,0,0" />
                                 <TextBox Text="{Binding TtsInputText, UpdateSourceTrigger=PropertyChanged}"
@@ -176,38 +182,72 @@
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*" />
-                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="16" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
                                     <StackPanel Grid.Column="0">
-                                        <TextBlock Text="Aralık (dakika)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
-                                        <TextBox Text="{Binding IntervalMinutes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource iOSTextBox}" />
+                                        <DockPanel Margin="0,0,0,4">
+                                            <TextBlock Text="{Binding IntervalMinutes, StringFormat={}{0} dk}" DockPanel.Dock="Right"
+                                                       FontWeight="SemiBold" Foreground="{DynamicResource IosBlueBrush}" />
+                                            <TextBlock Text="{Binding Loc[RuleIntervalLabel]}" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" />
+                                        </DockPanel>
+                                        <Slider Value="{Binding IntervalMinutes}" Minimum="1" Maximum="180"
+                                                TickFrequency="1" IsSnapToTickEnabled="True" Style="{StaticResource iOSSlider}" />
                                     </StackPanel>
                                     <StackPanel Grid.Column="2">
-                                        <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                            <TextBlock Text="Sapma / Jitter (± dk)" Style="{StaticResource iOSCaptionText}" />
-                                            <Label Style="{StaticResource iOSInfoBadge}"
-                                                   ToolTip="Anonsların her seferinde tam aynı dakikada çalmaması için ±X dakika rastgele sapma ekler." />
-                                        </StackPanel>
-                                        <TextBox Text="{Binding JitterMinutes, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource iOSTextBox}" />
+                                        <DockPanel Margin="0,0,0,4">
+                                            <TextBlock Text="{Binding JitterMinutes, StringFormat=±{0} dk}" DockPanel.Dock="Right"
+                                                       FontWeight="SemiBold" Foreground="{DynamicResource IosBlueBrush}" />
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Loc[RuleJitterLabel]}" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" />
+                                                <Label Style="{StaticResource iOSInfoBadge}"
+                                                       ToolTip="{Binding Loc[RuleJitterTooltip]}" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                        <Slider Value="{Binding JitterMinutes}" Minimum="0" Maximum="30"
+                                                TickFrequency="1" IsSnapToTickEnabled="True" Style="{StaticResource iOSSlider}" />
                                     </StackPanel>
                                 </Grid>
                                 <StackPanel Orientation="Horizontal" Margin="0,8,0,4">
-                                    <TextBlock Text="Aralık Referansı" Style="{StaticResource iOSCaptionText}" />
+                                    <TextBlock Text="{Binding Loc[RuleIntervalRefLabel]}" Style="{StaticResource iOSCaptionText}" />
                                     <Label Style="{StaticResource iOSInfoBadge}"
-                                           ToolTip="AlignToClock: Tam saatlere hizalar (:00, :30). FromAppStart: Uygulama açılışından itibaren sayar. FromLastAnnouncement: Son anonstan itibaren sayar." />
+                                           ToolTip="{Binding Loc[RuleIntervalRefTooltip]}" />
                                 </StackPanel>
-                                <ComboBox SelectedItem="{Binding IntervalReference}">
-                                    <models:IntervalReference>AlignToClock</models:IntervalReference>
-                                    <models:IntervalReference>FromAppStart</models:IntervalReference>
-                                    <models:IntervalReference>FromLastAnnouncement</models:IntervalReference>
+                                <ComboBox SelectedValue="{Binding IntervalReference}" SelectedValuePath="Tag">
+                                    <ComboBoxItem Content="{Binding [Enum_AlignToClock], Source={x:Static svc:LocalizationService.Instance}}"
+                                                  Tag="{x:Static models:IntervalReference.AlignToClock}" />
+                                    <ComboBoxItem Content="{Binding [Enum_FromAppStart], Source={x:Static svc:LocalizationService.Instance}}"
+                                                  Tag="{x:Static models:IntervalReference.FromAppStart}" />
+                                    <ComboBoxItem Content="{Binding [Enum_FromLastAnnouncement], Source={x:Static svc:LocalizationService.Instance}}"
+                                                  Tag="{x:Static models:IntervalReference.FromLastAnnouncement}" />
                                 </ComboBox>
                             </StackPanel>
 
                             <!-- Specific Times Panel -->
                             <StackPanel Visibility="{Binding ScheduleType, Converter={StaticResource EnumToVis}, ConverterParameter=SpecificTimes}">
-                                <TextBlock Text="Saatler (virgülle ayırın, örn: 10:15, 12:00, 18:30)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
-                                <TextBox Text="{Binding SpecificTimesText, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource iOSTextBox}" />
+                                <TextBlock Text="Saat Ekle (SS:DD)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
+                                <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <ComboBox ItemsSource="{Binding Hours}" SelectedItem="{Binding NewSpecificHour}" Width="66" VerticalContentAlignment="Center" />
+                                    <TextBlock Text=":" VerticalAlignment="Center" FontWeight="Bold" Margin="5,0" />
+                                    <ComboBox ItemsSource="{Binding Minutes}" SelectedItem="{Binding NewSpecificMinute}" Width="66" VerticalContentAlignment="Center" />
+                                    <Button Content="+ Ekle" Command="{Binding AddSpecificTimeCommand}" Style="{StaticResource iOSSecondaryButton}" Margin="10,0,0,0" />
+                                </StackPanel>
+                                <ItemsControl ItemsSource="{Binding SpecificTimesList}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="8" Padding="8,4" Margin="0,0,6,6">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding}" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                                    <Button Content="✕" Command="{Binding DataContext.RemoveSpecificTimeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                            CommandParameter="{Binding}" Style="{StaticResource iOSDestructiveButton}" Padding="5,1" />
+                                                </StackPanel>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </StackPanel>
 
                             <!-- One Time Panel -->
@@ -218,14 +258,16 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <TextBlock Text="Tarih (YYYY-AA-GG)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
-                                    <TextBox Text="{Binding OneTimeDateText, UpdateSourceTrigger=PropertyChanged}"
-                                             svc:InputMaskBehavior.Mask="Date" MaxLength="10" Style="{StaticResource iOSTextBox}" />
+                                    <TextBlock Text="Tarih Seçin" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
+                                    <DatePicker SelectedDate="{Binding OneTimeDatePicker}" VerticalContentAlignment="Center" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="Saat (SS:DD)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
-                                    <TextBox Text="{Binding OneTimeTimeText, UpdateSourceTrigger=PropertyChanged}"
-                                             svc:InputMaskBehavior.Mask="Time" MaxLength="5" Style="{StaticResource iOSTextBox}" />
+                                    <TextBlock Text="Saat Seçin" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <ComboBox ItemsSource="{Binding Hours}" SelectedItem="{Binding OneTimeHour}" Width="66" VerticalContentAlignment="Center" />
+                                        <TextBlock Text=":" VerticalAlignment="Center" FontWeight="Bold" Margin="5,0" />
+                                        <ComboBox ItemsSource="{Binding Minutes}" SelectedItem="{Binding OneTimeMinute}" Width="66" VerticalContentAlignment="Center" />
+                                    </StackPanel>
                                 </StackPanel>
                             </Grid>
 
@@ -246,34 +288,50 @@
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="8" />
                                     <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="8" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="8" />
-                                    <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0">
-                                    <TextBlock Text="Başl. Saati (SS:DD)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,3" />
-                                    <TextBox Text="{Binding ActiveStartTime, UpdateSourceTrigger=PropertyChanged}"
-                                             svc:InputMaskBehavior.Mask="Time" MaxLength="5" Style="{StaticResource iOSTextBox}" />
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="8" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <StackPanel Grid.Row="0" Grid.Column="0">
+                                    <TextBlock Text="Başl. Saati" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,3" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <ComboBox ItemsSource="{Binding OptionalHours}" SelectedItem="{Binding ActiveStartHour}" Width="64" VerticalContentAlignment="Center" />
+                                        <TextBlock Text=":" VerticalAlignment="Center" FontWeight="Bold" Margin="4,0" />
+                                        <ComboBox ItemsSource="{Binding OptionalMinutes}" SelectedItem="{Binding ActiveStartMinute}" Width="64" VerticalContentAlignment="Center" />
+                                    </StackPanel>
                                 </StackPanel>
-                                <StackPanel Grid.Column="2">
-                                    <TextBlock Text="Bitiş Saati (SS:DD)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,3" />
-                                    <TextBox Text="{Binding ActiveEndTime, UpdateSourceTrigger=PropertyChanged}"
-                                             svc:InputMaskBehavior.Mask="Time" MaxLength="5" Style="{StaticResource iOSTextBox}" />
+                                <StackPanel Grid.Row="0" Grid.Column="2">
+                                    <TextBlock Text="Bitiş Saati" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,3" />
+                                    <StackPanel Orientation="Horizontal">
+                                        <ComboBox ItemsSource="{Binding OptionalHours}" SelectedItem="{Binding ActiveEndHour}" Width="64" VerticalContentAlignment="Center" />
+                                        <TextBlock Text=":" VerticalAlignment="Center" FontWeight="Bold" Margin="4,0" />
+                                        <ComboBox ItemsSource="{Binding OptionalMinutes}" SelectedItem="{Binding ActiveEndMinute}" Width="64" VerticalContentAlignment="Center" />
+                                    </StackPanel>
                                 </StackPanel>
-                                <StackPanel Grid.Column="4">
+                                <StackPanel Grid.Row="2" Grid.Column="0">
                                     <TextBlock Text="Başl. Tarihi" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,3" />
-                                    <TextBox Text="{Binding StartDate, UpdateSourceTrigger=PropertyChanged}"
-                                             svc:InputMaskBehavior.Mask="Date" MaxLength="10" Style="{StaticResource iOSTextBox}" />
+                                    <DockPanel>
+                                        <Button Content="✕" Command="{Binding ClearStartDateCommand}" Style="{StaticResource iOSSecondaryButton}"
+                                                DockPanel.Dock="Right" Padding="7,3" Margin="4,0,0,0" ToolTip="Temizle" />
+                                        <DatePicker SelectedDate="{Binding StartDatePicker}" VerticalContentAlignment="Center" />
+                                    </DockPanel>
                                 </StackPanel>
-                                <StackPanel Grid.Column="6">
+                                <StackPanel Grid.Row="2" Grid.Column="2">
                                     <TextBlock Text="Bitiş Tarihi" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,3" />
-                                    <TextBox Text="{Binding EndDate, UpdateSourceTrigger=PropertyChanged}"
-                                             svc:InputMaskBehavior.Mask="Date" MaxLength="10" Style="{StaticResource iOSTextBox}" />
+                                    <DockPanel>
+                                        <Button Content="✕" Command="{Binding ClearEndDateCommand}" Style="{StaticResource iOSSecondaryButton}"
+                                                DockPanel.Dock="Right" Padding="7,3" Margin="4,0,0,0" ToolTip="Temizle" />
+                                        <DatePicker SelectedDate="{Binding EndDatePicker}" VerticalContentAlignment="Center" />
+                                    </DockPanel>
                                 </StackPanel>
                             </Grid>
 
-                            <TextBlock Text="Gelişmiş (Tekrar, Öncelik, Ses &amp; Jingle)" Style="{StaticResource iOSSectionHeader}" Margin="0,12,0,4" />
+                            <StackPanel Orientation="Horizontal" Margin="0,12,0,4">
+                                <TextBlock Text="{Binding Loc[RuleAdvancedHeader]}" Style="{StaticResource iOSSectionHeader}" Margin="0" />
+                                <Label Style="{StaticResource iOSInfoBadge}" ToolTip="{Binding Loc[RuleAdvancedTooltip]}" />
+                            </StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
@@ -285,32 +343,46 @@
                                     <ColumnDefinition Width="*" />
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Grid.Column="0">
-                                    <TextBlock Text="Tekrar" Style="{StaticResource iOSCaptionText}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                                        <TextBlock Text="{Binding Loc[RuleRepeatLabel]}" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" />
+                                        <Label Style="{StaticResource iOSInfoBadge}" ToolTip="{Binding Loc[RuleRepeatTooltip]}" />
+                                    </StackPanel>
                                     <TextBox Text="{Binding RepeatCount}" Style="{StaticResource iOSTextBox}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="2">
-                                    <TextBlock Text="Öncelik" Style="{StaticResource iOSCaptionText}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                                        <TextBlock Text="{Binding Loc[RulePriorityLabel]}" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" />
+                                        <Label Style="{StaticResource iOSInfoBadge}" ToolTip="{Binding Loc[RulePriorityTooltip]}" />
+                                    </StackPanel>
                                     <TextBox Text="{Binding Priority}" Style="{StaticResource iOSTextBox}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="4">
-                                    <TextBlock Text="Ses % (boş=genel)" Style="{StaticResource iOSCaptionText}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                                        <TextBlock Text="{Binding Loc[RuleVolumeLabel]}" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" />
+                                        <Label Style="{StaticResource iOSInfoBadge}" ToolTip="{Binding Loc[RuleVolumeTooltip]}" />
+                                    </StackPanel>
                                     <TextBox Text="{Binding VolumeOverrideText}" Style="{StaticResource iOSTextBox}" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="6">
-                                    <TextBlock Text="Kısma % (boş=genel)" Style="{StaticResource iOSCaptionText}" />
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                                        <TextBlock Text="{Binding Loc[RuleDuckLabel]}" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" />
+                                        <Label Style="{StaticResource iOSInfoBadge}" ToolTip="{Binding Loc[RuleDuckTooltip]}" />
+                                    </StackPanel>
                                     <TextBox Text="{Binding DuckOverrideText}" Style="{StaticResource iOSTextBox}" />
                                 </StackPanel>
                             </Grid>
 
                             <DockPanel Margin="0,8,0,0">
-                                <Button Content="Ön Jingle Seç" Command="{Binding BrowsePreJingleCommand}" Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" />
-                                <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="9" Padding="10,7" Margin="0,0,8,0">
+                                <Button Content="{Binding Loc[RulePreJingleBtn]}" Command="{Binding BrowsePreJingleCommand}" Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" />
+                                <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="9" Padding="10,7" Margin="0,0,8,0"
+                                        ToolTip="{Binding Loc[RuleJingleTooltip]}">
                                     <TextBlock Text="{Binding PreJingleDisplay}" ToolTip="{Binding PreJinglePath}" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" />
                                 </Border>
                             </DockPanel>
                             <DockPanel Margin="0,6,0,0">
-                                <Button Content="Son Jingle Seç" Command="{Binding BrowsePostJingleCommand}" Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" />
-                                <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="9" Padding="10,7" Margin="0,0,8,0">
+                                <Button Content="{Binding Loc[RulePostJingleBtn]}" Command="{Binding BrowsePostJingleCommand}" Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" />
+                                <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="9" Padding="10,7" Margin="0,0,8,0"
+                                        ToolTip="{Binding Loc[RuleJingleTooltip]}">
                                     <TextBlock Text="{Binding PostJingleDisplay}" ToolTip="{Binding PostJinglePath}" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" />
                                 </Border>
                             </DockPanel>

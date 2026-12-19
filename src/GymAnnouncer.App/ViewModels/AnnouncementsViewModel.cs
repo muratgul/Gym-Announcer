@@ -97,13 +97,13 @@ public sealed partial class AnnouncementsViewModel : ObservableObject
             Name = "Yeni Anons",
             SortOrder = Rules.Count
         };
-        ActiveEditor = new RuleEditorViewModel(newRule, isNew: true, OnEditorSave, () => ActiveEditor = null, _ttsService);
+        ActiveEditor = new RuleEditorViewModel(newRule, isNew: true, OnEditorSave, () => ActiveEditor = null, _ttsService, _playerService, () => _settings.TtsRate);
     }
 
     [RelayCommand]
     private void EditRule(RuleCardItemViewModel item)
     {
-        ActiveEditor = new RuleEditorViewModel(item.Rule, isNew: false, OnEditorSave, () => ActiveEditor = null, _ttsService);
+        ActiveEditor = new RuleEditorViewModel(item.Rule, isNew: false, OnEditorSave, () => ActiveEditor = null, _ttsService, _playerService, () => _settings.TtsRate);
     }
 
     [RelayCommand]

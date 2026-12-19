@@ -41,12 +41,12 @@
             </Border>
 
             <!-- Levels & Fades -->
-            <TextBlock Text="SEVİYELER VE GEÇİŞLER" Style="{StaticResource iOSSectionHeader}" />
+            <TextBlock Text="{Binding Loc[AudioLevelsHeader]}" Style="{StaticResource iOSSectionHeader}" />
             <Border Style="{StaticResource iOSCard}">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,4">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Kısma Seviyesi" Style="{StaticResource iOSBodyText}" />
+                            <TextBlock Text="{Binding Loc[AudioDuckLevel]}" Style="{StaticResource iOSBodyText}" />
                             <Label Style="{StaticResource iOSInfoBadge}"
                                    ToolTip="Anons sırasında diğer seslerin hangi seviyeye düşürüleceğini belirler. Örn: %20 seçilirse müzik %20 seviyesine iner." />
                         </StackPanel>
@@ -56,7 +56,7 @@
                     <Slider Value="{Binding DuckLevelPercent}" Minimum="0" Maximum="100" Style="{StaticResource iOSSlider}" Margin="0,0,0,12" />
 
                     <DockPanel Margin="0,0,0,4">
-                        <TextBlock Text="Anons Ses Seviyesi" Style="{StaticResource iOSBodyText}" />
+                        <TextBlock Text="{Binding Loc[AudioAnnounceVol]}" Style="{StaticResource iOSBodyText}" />
                         <TextBlock Text="{Binding AnnouncementVolumePercent, StringFormat={}{0}%}" HorizontalAlignment="Right"
                                    FontWeight="SemiBold" Foreground="{DynamicResource IosBlueBrush}" />
                     </DockPanel>

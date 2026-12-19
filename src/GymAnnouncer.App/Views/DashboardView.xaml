@@ -66,7 +66,7 @@
             <Border Style="{StaticResource iOSCard}"
                     Visibility="{Binding IsSilenceAlertVisible, Converter={StaticResource BoolToVis}}"
                     Background="{DynamicResource TintedRedBrush}" BorderBrush="{DynamicResource IosRedBrush}">
-                <TextBlock Text="⚠️ Salonda belirlenen süredir arka plan müziği algılanamıyor."
+                <TextBlock Text="{Binding Loc[DashboardSilenceAlert]}"
                            Foreground="{DynamicResource IosRedBrush}" FontWeight="SemiBold" />
             </Border>
 
@@ -78,7 +78,7 @@
                     <DockPanel>
                         <TextBlock Text="{Binding Loc[NowPlaying]}" FontSize="12" FontWeight="SemiBold"
                                    Foreground="{DynamicResource IosBlueBrush}" VerticalAlignment="Center" />
-                        <Button Content="⏹️ Durdur / Es Geç" Command="{Binding CancelCurrentAnnouncementCommand}"
+                        <Button Content="{Binding Loc[StopCurrentAnnouncement]}" Command="{Binding CancelCurrentAnnouncementCommand}"
                                 Style="{StaticResource iOSDestructiveButton}" Padding="10,4" FontSize="12"
                                 DockPanel.Dock="Right" Margin="8,0,0,0" />
                         <TextBlock Text="{Binding DuckingStatusBanner}" HorizontalAlignment="Right" VerticalAlignment="Center"
@@ -170,10 +170,10 @@
             </Border>
 
             <!-- Quick Text-to-Speech Announcement -->
-            <TextBlock Text="ANLIK METİN ANONSU (TTS)" Style="{StaticResource iOSSectionHeader}" />
+            <TextBlock Text="{Binding Loc[DashboardQuickTtsHeader]}" Style="{StaticResource iOSSectionHeader}" />
             <Border Style="{StaticResource iOSCard}">
                 <DockPanel>
-                    <Button Content="📢 Anonsu Oku" Command="{Binding SpeakQuickTtsCommand}"
+                    <Button Content="{Binding Loc[DashboardSpeakBtn]}" Command="{Binding SpeakQuickTtsCommand}"
                             Style="{StaticResource iOSPrimaryButton}" DockPanel.Dock="Right" Margin="8,0,0,0" />
                     <TextBox Text="{Binding QuickTtsText, UpdateSourceTrigger=PropertyChanged}"
                              Style="{StaticResource iOSTextBox}"

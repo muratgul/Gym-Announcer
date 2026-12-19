@@ -19,6 +19,10 @@ public sealed partial class RuleEditorViewModel : ObservableObject
     private readonly Action<AnnouncementRule, bool> _onSave;
     private readonly Action _onCancel;
     private readonly ITtsService? _ttsService;
+    private readonly IAudioPlayerService? _audioPlayer;
+    private readonly Func<int>? _getTtsRate;
+
+    public LocalizationService Loc => LocalizationService.Instance;
 
     [ObservableProperty] private string _name = string.Empty;
     [ObservableProperty] private bool _isEnabled = true;
@@ -27,13 +31,25 @@ public sealed partial class RuleEditorViewModel : ObservableObject
     [ObservableProperty] private FileSelectionMode _selectionMode = FileSelectionMode.Sequential;
     public ObservableCollection<AudioPathItem> AudioPaths { get; } = new();
 
+    public IReadOnlyList<string> Hours => TimeSelectionHelper.Hours;
+    public IReadOnlyList<string> Minutes => TimeSelectionHelper.Minutes;
+    public IReadOnlyList<string> OptionalHours => TimeSelectionHelper.OptionalHours;
+    public IReadOnlyList<string> OptionalMinutes => TimeSelectionHelper.OptionalMinutes;
+
+    public ObservableCollection<string> SpecificTimesList { get; } = new();
+    [ObservableProperty] private string _newSpecificHour = "12";
+    [ObservableProperty] private string _newSpecificMinute = "00";
+
     [ObservableProperty] private ScheduleType _scheduleType = ScheduleType.Interval;
     [ObservableProperty] private int _intervalMinutes = 30;
     [ObservableProperty] private IntervalReference _intervalReference = IntervalReference.AlignToClock;
     [ObservableProperty] private int _jitterMinutes;
     [ObservableProperty] private string _specificTimesText = "10:00, 14:00, 18:00";
     [ObservableProperty] private string _oneTimeDateText = DateTime.Now.ToString("yyyy-MM-dd");
+    [ObservableProperty] private DateTime? _oneTimeDatePicker = DateTime.Today;
     [ObservableProperty] private string _oneTimeTimeText = DateTime.Now.AddMinutes(10).ToString("HH:mm");
+    [ObservableProperty] private string _oneTimeHour = DateTime.Now.AddMinutes(10).ToString("HH");
+    [ObservableProperty] private string _oneTimeMinute = DateTime.Now.AddMinutes(10).ToString("mm");
 
     [ObservableProperty] private bool _mon = true;
     [ObservableProperty] private bool _tue = true;
@@ -44,9 +60,15 @@ public sealed partial class RuleEditorViewModel : ObservableObject
     [ObservableProperty] private bool _sun = true;
 
     [ObservableProperty] private string _activeStartTime = string.Empty;
+    [ObservableProperty] private string _activeStartHour = "--";
+    [ObservableProperty] private string _activeStartMinute = "--";
     [ObservableProperty] private string _activeEndTime = string.Empty;
+    [ObservableProperty] private string _activeEndHour = "--";
+    [ObservableProperty] private string _activeEndMinute = "--";
     [ObservableProperty] private string _startDate = string.Empty;
+    [ObservableProperty] private DateTime? _startDatePicker;
     [ObservableProperty] private string _endDate = string.Empty;
+    [ObservableProperty] private DateTime? _endDatePicker;
 
     [ObservableProperty] private int _repeatCount = 1;
     [ObservableProperty] private int _repeatDelayMs = 1000;
@@ -62,13 +84,22 @@ public sealed partial class RuleEditorViewModel : ObservableObject
     [ObservableProperty] private string _liveSummary = string.Empty;
     [ObservableProperty] private string _ttsInputText = string.Empty;
 
-    public RuleEditorViewModel(AnnouncementRule rule, bool isNew, Action<AnnouncementRule, bool> onSave, Action onCancel, ITtsService? ttsService = null)
+    public RuleEditorViewModel(
+        AnnouncementRule rule,
+        bool isNew,
+        Action<AnnouncementRule, bool> onSave,
+        Action onCancel,
+        ITtsService? ttsService = null,
+        IAudioPlayerService? audioPlayer = null,
+        Func<int>? getTtsRate = null)
     {
         _original = rule;
         _isNew = isNew;
         _onSave = onSave;
         _onCancel = onCancel;
         _ttsService = ttsService;
+        _audioPlayer = audioPlayer;
+        _getTtsRate = getTtsRate;
 
         Name = rule.Name;
         IsEnabled = rule.IsEnabled;
@@ -82,12 +113,17 @@ public sealed partial class RuleEditorViewModel : ObservableObject
         JitterMinutes = rule.JitterMinutes;
         if (rule.SpecificTimes.Count > 0)
             SpecificTimesText = string.Join(", ", rule.SpecificTimes);
+        foreach (var st in SpecificTimesText.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            SpecificTimesList.Add(st);
+
         if (rule.OneTimeDateTime.HasValue)
         {
             var local = rule.OneTimeDateTime.Value.ToLocalTime();
             OneTimeDateText = local.ToString("yyyy-MM-dd");
+            OneTimeDatePicker = local.Date;
             OneTimeTimeText = local.ToString("HH:mm");
         }
+        (OneTimeHour, OneTimeMinute) = TimeSelectionHelper.SplitTime(OneTimeTimeText, DateTime.Now.AddMinutes(10).ToString("HH"), DateTime.Now.AddMinutes(10).ToString("mm"));
 
         Mon = rule.DaysOfWeek.Contains(DayOfWeek.Monday);
         Tue = rule.DaysOfWeek.Contains(DayOfWeek.Tuesday);
@@ -98,9 +134,13 @@ public sealed partial class RuleEditorViewModel : ObservableObject
         Sun = rule.DaysOfWeek.Contains(DayOfWeek.Sunday);
 
         ActiveStartTime = rule.ActiveStartTime ?? string.Empty;
+        (ActiveStartHour, ActiveStartMinute) = TimeSelectionHelper.SplitTime(ActiveStartTime, "--", "--");
         ActiveEndTime = rule.ActiveEndTime ?? string.Empty;
+        (ActiveEndHour, ActiveEndMinute) = TimeSelectionHelper.SplitTime(ActiveEndTime, "--", "--");
         StartDate = rule.StartDate ?? string.Empty;
+        StartDatePicker = DateTime.TryParse(StartDate, out var sd) ? sd.Date : null;
         EndDate = rule.EndDate ?? string.Empty;
+        EndDatePicker = DateTime.TryParse(EndDate, out var ed) ? ed.Date : null;
 
         RepeatCount = Math.Max(1, rule.RepeatCount);
         RepeatDelayMs = rule.RepeatDelayMs;
@@ -117,6 +157,74 @@ public sealed partial class RuleEditorViewModel : ObservableObject
         };
         UpdateLiveSummary();
     }
+
+    partial void OnOneTimeDatePickerChanged(DateTime? value)
+        => OneTimeDateText = value?.ToString("yyyy-MM-dd") ?? DateTime.Today.ToString("yyyy-MM-dd");
+
+    partial void OnOneTimeHourChanged(string value)
+        => OneTimeTimeText = TimeSelectionHelper.CombineTime(value, OneTimeMinute);
+
+    partial void OnOneTimeMinuteChanged(string value)
+        => OneTimeTimeText = TimeSelectionHelper.CombineTime(OneTimeHour, value);
+
+    partial void OnActiveStartHourChanged(string value)
+    {
+        if (value == "--") ActiveStartMinute = "--";
+        else if (ActiveStartMinute == "--") ActiveStartMinute = "00";
+        ActiveStartTime = TimeSelectionHelper.CombineTime(value, ActiveStartMinute);
+    }
+
+    partial void OnActiveStartMinuteChanged(string value)
+    {
+        if (value == "--") ActiveStartHour = "--";
+        else if (ActiveStartHour == "--") ActiveStartHour = "00";
+        ActiveStartTime = TimeSelectionHelper.CombineTime(ActiveStartHour, value);
+    }
+
+    partial void OnActiveEndHourChanged(string value)
+    {
+        if (value == "--") ActiveEndMinute = "--";
+        else if (ActiveEndMinute == "--") ActiveEndMinute = "00";
+        ActiveEndTime = TimeSelectionHelper.CombineTime(value, ActiveEndMinute);
+    }
+
+    partial void OnActiveEndMinuteChanged(string value)
+    {
+        if (value == "--") ActiveEndHour = "--";
+        else if (ActiveEndHour == "--") ActiveEndHour = "00";
+        ActiveEndTime = TimeSelectionHelper.CombineTime(ActiveEndHour, value);
+    }
+
+    partial void OnStartDatePickerChanged(DateTime? value)
+        => StartDate = value?.ToString("yyyy-MM-dd") ?? string.Empty;
+
+    partial void OnEndDatePickerChanged(DateTime? value)
+        => EndDate = value?.ToString("yyyy-MM-dd") ?? string.Empty;
+
+    [RelayCommand]
+    private void AddSpecificTime()
+    {
+        var t = TimeSelectionHelper.CombineTime(NewSpecificHour, NewSpecificMinute);
+        if (string.IsNullOrEmpty(t) || SpecificTimesList.Contains(t)) return;
+        SpecificTimesList.Add(t);
+        var sorted = SpecificTimesList.OrderBy(x => x).ToList();
+        SpecificTimesList.Clear();
+        foreach (var item in sorted) SpecificTimesList.Add(item);
+        SpecificTimesText = string.Join(", ", SpecificTimesList);
+    }
+
+    [RelayCommand]
+    private void RemoveSpecificTime(string time)
+    {
+        SpecificTimesList.Remove(time);
+        SpecificTimesText = string.Join(", ", SpecificTimesList);
+    }
+
+    [RelayCommand]
+    private void ClearStartDate() => StartDatePicker = null;
+
+    [RelayCommand]
+    private void ClearEndDate() => EndDatePicker = null;
 
     private void UpdateLiveSummary()
     {
@@ -217,12 +325,28 @@ public sealed partial class RuleEditorViewModel : ObservableObject
         if (_ttsService == null || string.IsNullOrWhiteSpace(TtsInputText)) return;
         var safeName = $"tts_{DateTime.Now:yyyyMMdd_HHmmss}.wav";
         var dest = Path.Combine(AppPaths.AudioLibraryDirectory, safeName);
-        var actualPath = await _ttsService.SynthesizeToWavAsync(TtsInputText.Trim(), dest);
+        var actualPath = await _ttsService.SynthesizeToWavAsync(TtsInputText.Trim(), dest, rate: _getTtsRate?.Invoke() ?? 0);
 
         if (SourceType == AudioSourceType.SingleFile)
             AudioPaths.Clear();
         AudioPaths.Add(CreateDisplayItem(actualPath));
         TtsInputText = string.Empty;
+    }
+
+    [RelayCommand]
+    private async Task PreviewTtsAudioAsync()
+    {
+        if (_ttsService == null || _audioPlayer == null || string.IsNullOrWhiteSpace(TtsInputText)) return;
+        var tempPath = Path.Combine(Path.GetTempPath(), $"gymann_preview_{Guid.NewGuid():N}.wav");
+        var actualPath = await _ttsService.SynthesizeToWavAsync(TtsInputText.Trim(), tempPath, rate: _getTtsRate?.Invoke() ?? 0);
+        try
+        {
+            await _audioPlayer.PlayAsync(actualPath, 0.85f, null, false, null, CancellationToken.None);
+        }
+        finally
+        {
+            try { if (File.Exists(actualPath)) File.Delete(actualPath); } catch { /* ignore */ }
+        }
     }
 
     partial void OnPreJinglePathChanged(string value) => OnPropertyChanged(nameof(PreJingleDisplay));

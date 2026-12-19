@@ -289,7 +289,7 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         QuickTtsText = string.Empty;
 
         var wavPath = Path.Combine(AppPaths.AudioLibraryDirectory, $"quick_tts_{DateTime.Now:yyyyMMdd_HHmmss}.wav");
-        var actualPath = await _ttsService.SynthesizeToWavAsync(text, wavPath);
+        var actualPath = await _ttsService.SynthesizeToWavAsync(text, wavPath, rate: _settings.TtsRate);
         await _duckingEngine.EnqueueAsync(new AnnouncementRequest
         {
             RuleName = "Anlık Metin Anonsu",

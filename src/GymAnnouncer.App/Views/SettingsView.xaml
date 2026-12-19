@@ -7,7 +7,7 @@
         <StackPanel>
             <!-- Profiles -->
             <StackPanel Orientation="Horizontal" Margin="12,14,12,6">
-                <TextBlock Text="PROFİLLER" Style="{StaticResource iOSSectionHeader}" Margin="0" />
+                <TextBlock Text="{Binding Loc[SettingsProfilesHeader]}" Style="{StaticResource iOSSectionHeader}" Margin="0" />
                 <Label Style="{StaticResource iOSInfoBadge}"
                        ToolTip="Hafta içi, hafta sonu veya kampanya dönemleri için farklı anons kuralları ve ses ayarları setleri oluşturabilirsiniz." />
             </StackPanel>
@@ -29,7 +29,7 @@
             </Border>
 
             <!-- Operating Hours -->
-            <TextBlock Text="SALON ÇALIŞMA SAATLERİ" Style="{StaticResource iOSSectionHeader}" />
+            <TextBlock Text="{Binding Loc[SettingsOperatingHoursHeader]}" Style="{StaticResource iOSSectionHeader}" />
             <Border Style="{StaticResource iOSCard}">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,10">
@@ -47,21 +47,26 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <StackPanel Grid.Column="0">
-                            <TextBlock Text="Açılış (SS:DD)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
-                            <TextBox Text="{Binding OpenTime, UpdateSourceTrigger=PropertyChanged}"
-                                     svc:InputMaskBehavior.Mask="Time" MaxLength="5" Style="{StaticResource iOSTextBox}" />
+                            <TextBlock Text="Açılış Saati" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
+                            <StackPanel Orientation="Horizontal">
+                                <ComboBox ItemsSource="{Binding Hours}" SelectedItem="{Binding OpenHour}" Width="66" VerticalContentAlignment="Center" />
+                                <TextBlock Text=":" VerticalAlignment="Center" FontWeight="Bold" Margin="5,0" />
+                                <ComboBox ItemsSource="{Binding Minutes}" SelectedItem="{Binding OpenMinute}" Width="66" VerticalContentAlignment="Center" />
+                            </StackPanel>
                         </StackPanel>
                         <StackPanel Grid.Column="2">
-                            <TextBlock Text="Kapanış (SS:DD)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
-                            <TextBox Text="{Binding CloseTime, UpdateSourceTrigger=PropertyChanged}"
-                                     svc:InputMaskBehavior.Mask="Time" MaxLength="5" Style="{StaticResource iOSTextBox}" />
+                            <TextBlock Text="Kapanış Saati" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
+                            <StackPanel Orientation="Horizontal">
+                                <ComboBox ItemsSource="{Binding Hours}" SelectedItem="{Binding CloseHour}" Width="66" VerticalContentAlignment="Center" />
+                                <TextBlock Text=":" VerticalAlignment="Center" FontWeight="Bold" Margin="5,0" />
+                                <ComboBox ItemsSource="{Binding Minutes}" SelectedItem="{Binding CloseMinute}" Width="66" VerticalContentAlignment="Center" />
+                            </StackPanel>
                         </StackPanel>
                     </Grid>
-                    <TextBlock Text="Tatil / Kapalı Günler (YYYY-AA-GG)" Style="{StaticResource iOSCaptionText}" Margin="0,12,0,4" />
+                    <TextBlock Text="Tatil / Kapalı Günler" Style="{StaticResource iOSCaptionText}" Margin="0,12,0,4" />
                     <DockPanel Margin="0,0,0,6">
                         <Button Content="Tatil Ekle" Command="{Binding AddHolidayCommand}" Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" Margin="8,0,0,0" />
-                        <TextBox Text="{Binding NewHolidayDate, UpdateSourceTrigger=PropertyChanged}"
-                                 svc:InputMaskBehavior.Mask="Date" MaxLength="10" Style="{StaticResource iOSTextBox}" />
+                        <DatePicker SelectedDate="{Binding NewHolidayDatePicker}" VerticalContentAlignment="Center" />
                     </DockPanel>
                     <ItemsControl ItemsSource="{Binding HolidayDates}">
                         <ItemsControl.ItemsPanel>
@@ -83,7 +88,7 @@
             </Border>
 
             <!-- General & Appearance -->
-            <TextBlock Text="GENEL VE GÖRÜNÜM" Style="{StaticResource iOSSectionHeader}" />
+            <TextBlock Text="{Binding Loc[SettingsGeneralHeader]}" Style="{StaticResource iOSSectionHeader}" />
             <Border Style="{StaticResource iOSCard}">
                 <StackPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
@@ -100,14 +105,14 @@
                         </UniformGrid>
                     </Border>
 
-                    <TextBlock Text="Tema" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,6" />
+                    <TextBlock Text="{Binding Loc[SettingsThemeLabel]}" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,6" />
                     <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="10" Padding="3" Margin="0,0,0,12">
                         <UniformGrid Columns="3">
-                            <RadioButton Content="Sistem" Style="{StaticResource iOSSegmentedButton}"
+                            <RadioButton Content="{Binding Loc[SettingsThemeSystem]}" Style="{StaticResource iOSSegmentedButton}"
                                          IsChecked="{Binding Theme, Converter={StaticResource EnumEquals}, ConverterParameter=System}" />
-                            <RadioButton Content="Açık" Style="{StaticResource iOSSegmentedButton}"
+                            <RadioButton Content="{Binding Loc[SettingsThemeLight]}" Style="{StaticResource iOSSegmentedButton}"
                                          IsChecked="{Binding Theme, Converter={StaticResource EnumEquals}, ConverterParameter=Light}" />
-                            <RadioButton Content="Koyu" Style="{StaticResource iOSSegmentedButton}"
+                            <RadioButton Content="{Binding Loc[SettingsThemeDark]}" Style="{StaticResource iOSSegmentedButton}"
                                          IsChecked="{Binding Theme, Converter={StaticResource EnumEquals}, ConverterParameter=Dark}" />
                         </UniformGrid>
                     </Border>
@@ -117,47 +122,65 @@
                             <ComboBoxItem Content="Türkçe" Tag="tr" />
                             <ComboBoxItem Content="English" Tag="en" />
                         </ComboBox>
-                        <TextBlock Text="Arayüz Dili" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Loc[SettingsLanguageLabel]}" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
                     </DockPanel>
 
                     <DockPanel Margin="0,6">
                         <CheckBox IsChecked="{Binding AutoStartWithWindows}" Style="{StaticResource iOSToggleSwitch}" DockPanel.Dock="Right" />
-                        <TextBlock Text="Windows ile Otomatik Başlat" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Loc[SettingsAutoStart]}" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
                     </DockPanel>
                     <DockPanel Margin="0,6">
                         <CheckBox IsChecked="{Binding StartMinimizedToTray}" Style="{StaticResource iOSToggleSwitch}" DockPanel.Dock="Right" />
-                        <TextBlock Text="Sistem Tepsisinde Simge Durumunda Başlat" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Loc[SettingsStartMinimized]}" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
                     </DockPanel>
                     <DockPanel Margin="0,6">
                         <CheckBox IsChecked="{Binding ReducedMotion}" Style="{StaticResource iOSToggleSwitch}" DockPanel.Dock="Right" />
-                        <TextBlock Text="Azaltılmış Hareket (Animasyonları Kapat)" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Loc[SettingsReducedMotion]}" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
                     </DockPanel>
                     <DockPanel Margin="0,6">
                         <CheckBox IsChecked="{Binding KioskMode}" Style="{StaticResource iOSToggleSwitch}" DockPanel.Dock="Right" />
-                        <TextBlock Text="Kiosk Modu (Kenar Çubuğunu Gizle ve Kilitle)" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Loc[SettingsKioskMode]}" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
                     </DockPanel>
+                    <StackPanel Margin="0,10,0,0">
+                        <DockPanel Margin="0,0,0,4">
+                            <TextBlock Text="{Binding TtsRate}" DockPanel.Dock="Right" FontWeight="SemiBold" Foreground="{DynamicResource IosBlueBrush}" />
+                            <TextBlock Text="{Binding Loc[SettingsTtsRate]}" Style="{StaticResource iOSBodyText}" />
+                        </DockPanel>
+                        <Slider Value="{Binding TtsRate}" Minimum="-5" Maximum="5" TickFrequency="1" IsSnapToTickEnabled="True" Style="{StaticResource iOSSlider}" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
 
             <!-- Local Network Remote Control -->
-            <TextBlock Text="TELEFONDAN KONTROL (YEREL AĞ)" Style="{StaticResource iOSSectionHeader}" />
+            <TextBlock Text="{Binding Loc[SettingsWebControlHeader]}" Style="{StaticResource iOSSectionHeader}" />
             <Border Style="{StaticResource iOSCard}">
                 <StackPanel>
                     <DockPanel Margin="0,0,0,8">
                         <CheckBox IsChecked="{Binding WebControlEnabled}" Style="{StaticResource iOSToggleSwitch}" DockPanel.Dock="Right" />
-                        <TextBlock Text="Yerel Ağ Web Panelini Etkinleştir" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                        <TextBlock Text="{Binding Loc[SettingsWebControlEnable]}" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
                     </DockPanel>
-                    <DockPanel>
+                    <DockPanel Margin="0,0,0,10">
                         <TextBlock Text="Port:" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" Margin="0,0,8,0" />
-                        <TextBox Text="{Binding WebControlPort}" Width="80" Style="{StaticResource iOSTextBox}" Margin="0,0,12,0" />
+                        <TextBox Text="{Binding WebControlPort}" Width="75" Style="{StaticResource iOSTextBox}" Margin="0,0,12,0" />
+                        <TextBlock Text="PIN:" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                        <TextBox Text="{Binding WebControlPin, UpdateSourceTrigger=PropertyChanged}" Width="90" Style="{StaticResource iOSTextBox}"
+                                 ToolTip="{Binding Loc[SettingsWebPinTooltip]}" Margin="0,0,12,0" />
                         <TextBlock Text="{Binding WebControlUrl}" Foreground="{DynamicResource IosBlueBrush}" FontWeight="SemiBold" VerticalAlignment="Center" />
                     </DockPanel>
+                    <StackPanel Orientation="Horizontal" Visibility="{Binding WebControlEnabled, Converter={StaticResource BoolToVis}}">
+                        <Border Background="White" CornerRadius="10" Padding="6" Margin="0,0,12,0"
+                                BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="1">
+                            <Image Source="{Binding WebControlQrImage}" Width="110" Height="110" />
+                        </Border>
+                        <TextBlock Text="{Binding Loc[SettingsWebQrHint]}" Style="{StaticResource iOSCaptionText}"
+                                   VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="300" />
+                    </StackPanel>
                 </StackPanel>
             </Border>
 
             <!-- Security & Backup -->
             <StackPanel Orientation="Horizontal" Margin="12,14,12,6">
-                <TextBlock Text="GÜVENLİK VE YEDEKLEME" Style="{StaticResource iOSSectionHeader}" Margin="0" />
+                <TextBlock Text="{Binding Loc[SettingsSecurityHeader]}" Style="{StaticResource iOSSectionHeader}" Margin="0" />
                 <Label Style="{StaticResource iOSInfoBadge}"
                        ToolTip="Ayarları 4-6 haneli PIN ile kilitleyebilir veya tüm kuralları ve ses dosyalarını .gymann dosyası olarak yedekleyebilirsiniz." />
             </StackPanel>

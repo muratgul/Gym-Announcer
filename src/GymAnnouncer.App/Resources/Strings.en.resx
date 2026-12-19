@@ -53,4 +53,58 @@
   <data name="PinLockedTitle" xml:space="preserve"><value>Settings Locked</value></data>
   <data name="PinPrompt" xml:space="preserve"><value>Enter PIN code to continue:</value></data>
   <data name="Unlock" xml:space="preserve"><value>Unlock</value></data>
+  <data name="Enum_Sequential" xml:space="preserve"><value>Sequential</value></data>
+  <data name="Enum_Random" xml:space="preserve"><value>Random</value></data>
+  <data name="Enum_ShuffleBag" xml:space="preserve"><value>Shuffle Bag (No Repeats)</value></data>
+  <data name="Enum_AlignToClock" xml:space="preserve"><value>Align to Clock (:00, :30)</value></data>
+  <data name="Enum_FromAppStart" xml:space="preserve"><value>From App Start</value></data>
+  <data name="Enum_FromLastAnnouncement" xml:space="preserve"><value>From Last Announcement</value></data>
+  <data name="RuleIntervalLabel" xml:space="preserve"><value>Interval (minutes)</value></data>
+  <data name="RuleJitterLabel" xml:space="preserve"><value>Jitter / Offset (± min)</value></data>
+  <data name="RuleJitterTooltip" xml:space="preserve"><value>Adds ±X minutes of random offset so announcements don't play at the exact same minute every time.</value></data>
+  <data name="RuleIntervalRefLabel" xml:space="preserve"><value>Interval Reference</value></data>
+  <data name="RuleIntervalRefTooltip" xml:space="preserve"><value>Align to Clock: Aligns to clock marks (:00, :30). From App Start: Counts from app launch. From Last Announcement: Counts from the last playback.</value></data>
+  <data name="RuleAdvancedHeader" xml:space="preserve"><value>Advanced (Repeat, Priority, Volume &amp; Jingle)</value></data>
+  <data name="RuleAdvancedTooltip" xml:space="preserve"><value>Configure per-rule repeat count, conflict priority, volume/ducking override, and intro/outro jingle files.</value></data>
+  <data name="RuleRepeatLabel" xml:space="preserve"><value>Repeat</value></data>
+  <data name="RuleRepeatTooltip" xml:space="preserve"><value>How many times the audio plays back-to-back when triggered (e.g. 1 = once, 2 = twice in a row).</value></data>
+  <data name="RulePriorityLabel" xml:space="preserve"><value>Priority</value></data>
+  <data name="RulePriorityTooltip" xml:space="preserve"><value>When multiple rules trigger at the same time, higher priority (larger number) plays first.</value></data>
+  <data name="RuleVolumeLabel" xml:space="preserve"><value>Volume % (empty=global)</value></data>
+  <data name="RuleVolumeTooltip" xml:space="preserve"><value>Custom announcement volume (0-100). Leave empty to use global Audio Settings.</value></data>
+  <data name="RuleDuckLabel" xml:space="preserve"><value>Duck % (empty=global)</value></data>
+  <data name="RuleDuckTooltip" xml:space="preserve"><value>Target background music level (0-100) during this announcement. Leave empty to use global setting.</value></data>
+  <data name="RulePreJingleBtn" xml:space="preserve"><value>Select Pre-Jingle</value></data>
+  <data name="RulePostJingleBtn" xml:space="preserve"><value>Select Post-Jingle</value></data>
+  <data name="RuleJingleTooltip" xml:space="preserve"><value>Pre-Jingle plays right before the announcement; Post-Jingle plays right after it finishes.</value></data>
+  <data name="SettingsProfilesHeader" xml:space="preserve"><value>PROFILES</value></data>
+  <data name="SettingsOperatingHoursHeader" xml:space="preserve"><value>OPERATING HOURS</value></data>
+  <data name="SettingsGeneralHeader" xml:space="preserve"><value>GENERAL &amp; APPEARANCE</value></data>
+  <data name="SettingsThemeLabel" xml:space="preserve"><value>Theme</value></data>
+  <data name="SettingsThemeSystem" xml:space="preserve"><value>System</value></data>
+  <data name="SettingsThemeLight" xml:space="preserve"><value>Light</value></data>
+  <data name="SettingsThemeDark" xml:space="preserve"><value>Dark</value></data>
+  <data name="SettingsLanguageLabel" xml:space="preserve"><value>Interface Language</value></data>
+  <data name="SettingsAutoStart" xml:space="preserve"><value>Start Automatically with Windows</value></data>
+  <data name="SettingsStartMinimized" xml:space="preserve"><value>Start Minimized to System Tray</value></data>
+  <data name="SettingsReducedMotion" xml:space="preserve"><value>Reduced Motion (Disable Animations)</value></data>
+  <data name="SettingsKioskMode" xml:space="preserve"><value>Kiosk Mode (Hide &amp; Lock Sidebar)</value></data>
+  <data name="SettingsWebControlHeader" xml:space="preserve"><value>MOBILE REMOTE CONTROL (LAN)</value></data>
+  <data name="SettingsWebControlEnable" xml:space="preserve"><value>Enable Local Network Web Panel</value></data>
+  <data name="SettingsSecurityHeader" xml:space="preserve"><value>SECURITY &amp; BACKUP</value></data>
+  <data name="StopCurrentAnnouncement" xml:space="preserve"><value>⏹️ Stop / Skip</value></data>
+  <data name="SettingsTtsRate" xml:space="preserve"><value>TTS Speech Rate (-5 Slow / +5 Fast)</value></data>
+  <data name="SettingsWebPinTooltip" xml:space="preserve"><value>Optional: Require a PIN to access the mobile web panel (leave empty for open access).</value></data>
+  <data name="SettingsWebQrHint" xml:space="preserve"><value>Scan this QR code with your phone camera to open the remote control panel directly.</value></data>
+  <data name="DashboardQuickTtsHeader" xml:space="preserve"><value>INSTANT TEXT-TO-SPEECH (TTS)</value></data>
+  <data name="DashboardSpeakBtn" xml:space="preserve"><value>📢 Speak</value></data>
+  <data name="DashboardSilenceAlert" xml:space="preserve"><value>⚠️ No background music detected for the configured duration.</value></data>
+  <data name="HistoryRefresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="HistoryAll" xml:space="preserve"><value>All</value></data>
+  <data name="HistoryPlayed" xml:space="preserve"><value>Played</value></data>
+  <data name="HistorySkipped" xml:space="preserve"><value>Skipped</value></data>
+  <data name="HistoryError" xml:space="preserve"><value>Error</value></data>
+  <data name="AudioLevelsHeader" xml:space="preserve"><value>LEVELS &amp; FADES</value></data>
+  <data name="AudioDuckLevel" xml:space="preserve"><value>Ducking Level</value></data>
+  <data name="AudioAnnounceVol" xml:space="preserve"><value>Announcement Volume</value></data>
 </root>
