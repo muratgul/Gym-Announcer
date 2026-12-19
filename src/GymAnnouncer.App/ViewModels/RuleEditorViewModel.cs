@@ -384,11 +384,17 @@ public sealed partial class RuleEditorViewModel : ObservableObject
     }
 
     [RelayCommand]
+    private void ClearPreJingle() => PreJinglePath = string.Empty;
+
+    [RelayCommand]
     private void BrowsePostJingle()
     {
         var dlg = new Microsoft.Win32.OpenFileDialog { Filter = "Audio Files|*.mp3;*.wav;*.m4a;*.ogg" };
         if (dlg.ShowDialog() == true) PostJinglePath = dlg.FileName;
     }
+
+    [RelayCommand]
+    private void ClearPostJingle() => PostJinglePath = string.Empty;
 
     [RelayCommand]
     private void Save()
