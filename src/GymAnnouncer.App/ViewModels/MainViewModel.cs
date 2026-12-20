@@ -41,7 +41,7 @@ public sealed partial class MainViewModel : ObservableObject
     private static string GetAppVersion()
     {
         var v = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version;
-        return v != null ? $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "v1.0.5";
+        return v != null ? $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "v1.0.6";
     }
 
     [ObservableProperty] private NavPage _currentPage = NavPage.Dashboard;

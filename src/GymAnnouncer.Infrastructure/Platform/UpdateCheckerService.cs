@@ -28,7 +28,7 @@ public sealed class UpdateCheckerService
 
     public async Task<UpdateCheckResult> CheckForUpdatesAsync(CancellationToken cancellationToken = default)
     {
-        var currentVer = Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(1, 0, 5);
+        var currentVer = Assembly.GetEntryAssembly()?.GetName().Version ?? new Version(1, 0, 6);
         var currentStr = $"{currentVer.Major}.{currentVer.Minor}.{Math.Max(0, currentVer.Build)}";
 
         try

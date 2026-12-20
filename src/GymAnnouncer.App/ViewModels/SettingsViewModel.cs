@@ -119,7 +119,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         var v = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version;
         _updateStatusText = v != null
             ? $"Mevcut Sürüm: v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}"
-            : "Mevcut Sürüm: v1.0.5";
+            : "Mevcut Sürüm: v1.0.6";
     }
 
     public void LoadSettings(AppSettings settings)

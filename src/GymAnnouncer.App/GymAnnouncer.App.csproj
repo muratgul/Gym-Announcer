@@ -9,7 +9,7 @@
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>GymAnnouncer.App</RootNamespace>
     <AssemblyName>GymAnnouncer</AssemblyName>
-    <Version>1.0.5</Version>
+    <Version>1.0.6</Version>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
   </PropertyGroup>
