@@ -4,6 +4,7 @@ using System.Security;
 using System.Security.Cryptography;
 using System.Text;
 using GymAnnouncer.Core.Interfaces;
+using GymAnnouncer.Infrastructure.Storage;
 using Microsoft.Extensions.Logging;
 using WinRtSynth = Windows.Media.SpeechSynthesis.SpeechSynthesizer;
 
@@ -71,21 +72,30 @@ public sealed class TtsService : ITtsService
         bool wantsNeural = string.IsNullOrWhiteSpace(voiceName) ||
                            voiceName.Contains("Neural", StringComparison.OrdinalIgnoreCase);
 
-        // 1. Try Edge Neural Turkish TTS when no specific local Windows voice is selected
+        // 1. Try Edge Neural Turkish TTS (with offline disk cache) when no specific local Windows voice is selected
         if (wantsNeural)
         {
+            var mp3Path = Path.ChangeExtension(outputPath, ".mp3");
+            var edgeVoice = string.IsNullOrWhiteSpace(voiceName)
+                ? "tr-TR-EmelNeural"
+                : voiceName.Split(' ')[0];
+            var cacheFile = GetCacheFilePath(text, edgeVoice, rate);
+
+            if (File.Exists(cacheFile) && new FileInfo(cacheFile).Length > 0)
+            {
+                File.Copy(cacheFile, mp3Path, overwrite: true);
+                _logger.LogInformation("TTS served from offline cache: {Voice}", edgeVoice);
+                return mp3Path;
+            }
+
             try
             {
-                var mp3Path = Path.ChangeExtension(outputPath, ".mp3");
-                var edgeVoice = string.IsNullOrWhiteSpace(voiceName)
-                    ? "tr-TR-EmelNeural"
-                    : voiceName.Split(' ')[0];
-
                 using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 timeoutCts.CancelAfter(TimeSpan.FromSeconds(6));
 
                 if (await TrySynthesizeEdgeNeuralAsync(text, mp3Path, edgeVoice, rate, timeoutCts.Token))
                 {
+                    try { File.Copy(mp3Path, cacheFile, overwrite: true); } catch { /* ignore cache write */ }
                     _logger.LogInformation("TTS synthesized with Edge Neural voice: {Voice}", edgeVoice);
                     return mp3Path;
                 }
@@ -114,6 +124,13 @@ public sealed class TtsService : ITtsService
         // 3. Final fallback to SAPI5
         _logger.LogInformation("TTS synthesizing with SAPI5 fallback (requested: {Voice})", voiceName ?? "default");
         return await Task.Run(() => SynthesizeSapi(text, outputPath, voiceName, rate), cancellationToken);
+    }
+
+    private static string GetCacheFilePath(string text, string voice, int rate)
+    {
+        var key = $"{voice}|{rate}|{text.Trim()}";
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
+        return Path.Combine(AppPaths.TtsCacheDirectory, $"{hash}.mp3");
     }
 
     private static async Task<bool> TrySynthesizeEdgeNeuralAsync(

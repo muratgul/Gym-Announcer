@@ -17,6 +17,8 @@ public sealed class LocalWebControlService : IDisposable
     private readonly DuckingEngine _duckingEngine;
     private readonly ITtsService _ttsService;
     private readonly ILogger<LocalWebControlService> _logger;
+    private readonly IMediaTransportService? _mediaTransport;
+    private readonly WorkoutTimerService? _workoutTimer;
 
     private TcpListener? _listener;
     private CancellationTokenSource? _cts;
@@ -29,12 +31,16 @@ public sealed class LocalWebControlService : IDisposable
         AnnouncementSchedulerService scheduler,
         DuckingEngine duckingEngine,
         ITtsService ttsService,
-        ILogger<LocalWebControlService> logger)
+        ILogger<LocalWebControlService> logger,
+        IMediaTransportService? mediaTransport = null,
+        WorkoutTimerService? workoutTimer = null)
     {
         _scheduler = scheduler;
         _duckingEngine = duckingEngine;
         _ttsService = ttsService;
         _logger = logger;
+        _mediaTransport = mediaTransport;
+        _workoutTimer = workoutTimer;
     }
 
     public void Configure(AppSettings settings)
@@ -145,18 +151,30 @@ public sealed class LocalWebControlService : IDisposable
             {
                 var (nextRule, nextTime) = _scheduler.GetNextScheduled();
                 var audio = _settings.GetActiveProfile().AudioSettings;
+                var mediaTitle = _mediaTransport != null ? await _mediaTransport.GetCurrentMediaTitleAsync(ct) : null;
+                var workout = _workoutTimer?.GetSnapshot();
                 var json = JsonSerializer.Serialize(new
                 {
                     running = _scheduler.IsRunning,
                     paused = _scheduler.IsPaused,
                     playing = _duckingEngine.State != DuckingState.Idle,
+                    emergencyActive = _duckingEngine.IsEmergencyActive,
                     currentRule = _duckingEngine.CurrentRuleName ?? string.Empty,
+                    mediaTitle = mediaTitle ?? string.Empty,
                     nextRule = nextRule?.Name ?? "-",
                     nextTime = nextTime?.ToString("HH:mm") ?? "--:--",
                     announcementVolume = audio.AnnouncementVolumePercent,
                     duckLevel = audio.DuckLevelPercent,
                     effectType = (audio.Effects?.Type ?? AudioEffectType.None).ToString(),
-                    effectMix = audio.Effects?.MixPercent ?? 35
+                    effectMix = audio.Effects?.MixPercent ?? 35,
+                    workout = workout == null ? null : new
+                    {
+                        running = workout.IsRunning,
+                        phase = workout.Phase.ToString(),
+                        round = workout.CurrentRound,
+                        totalRounds = workout.TotalRounds,
+                        remainingSeconds = workout.RemainingSeconds
+                    }
                 });
                 await WriteResponseAsync(stream, 200, "OK", "application/json; charset=utf-8", json, ct);
                 return;
@@ -239,24 +257,92 @@ public sealed class LocalWebControlService : IDisposable
                 return;
             }
 
-            if (method == "POST" && path == "/api/tts")
+            if (method == "POST" && (path == "/api/tts" || path == "/api/webhook/tts"))
             {
                 if (!string.IsNullOrWhiteSpace(body))
                 {
                     var doc = JsonDocument.Parse(body);
-                    var text = doc.RootElement.GetProperty("text").GetString() ?? "";
+                    var rawText = doc.RootElement.TryGetProperty("text", out var txtEl) ? (txtEl.GetString() ?? "") : "";
+                    var text = TtsTemplateResolver.Resolve(rawText, _settings, DateTimeOffset.Now);
+                    var voice = doc.RootElement.TryGetProperty("voice", out var vEl) ? vEl.GetString() : _settings.TtsVoiceName;
+                    var priority = doc.RootElement.TryGetProperty("priority", out var pEl) && pEl.TryGetInt32(out var p) ? p : 10;
+
                     if (!string.IsNullOrWhiteSpace(text))
                     {
                         var wav = Path.Combine(AppPaths.AudioLibraryDirectory, $"remote_tts_{DateTime.Now:yyyyMMdd_HHmmss}.wav");
-                        var actualPath = await _ttsService.SynthesizeToWavAsync(text, wav, rate: _settings.TtsRate);
+                        var actualPath = await _ttsService.SynthesizeToWavAsync(text, wav, voiceName: voice ?? _settings.TtsVoiceName, rate: _settings.TtsRate);
                         await _duckingEngine.EnqueueAsync(new AnnouncementRequest
                         {
-                            RuleName = "Mobil TTS Anons",
+                            RuleName = path == "/api/webhook/tts" ? "Webhook TTS" : "Mobil TTS Anons",
                             FilePath = actualPath,
+                            Priority = priority,
                             IsManual = true
                         }, _settings.GetActiveProfile().AudioSettings);
                     }
                 }
+                await WriteResponseAsync(stream, 200, "OK", "application/json; charset=utf-8", "{\"ok\":true}", ct);
+                return;
+            }
+
+            if (method == "POST" && path == "/api/webhook/play")
+            {
+                bool matched = false;
+                if (!string.IsNullOrWhiteSpace(body))
+                {
+                    var doc = JsonDocument.Parse(body);
+                    var rules = _settings.GetActiveProfile().Rules;
+                    AnnouncementRule? rule = null;
+                    if (doc.RootElement.TryGetProperty("ruleId", out var idEl) && Guid.TryParse(idEl.GetString(), out var rid))
+                        rule = rules.FirstOrDefault(r => r.Id == rid);
+                    else if (doc.RootElement.TryGetProperty("ruleName", out var nameEl))
+                    {
+                        var name = nameEl.GetString() ?? "";
+                        rule = rules.FirstOrDefault(r => string.Equals(r.Name, name, StringComparison.OrdinalIgnoreCase));
+                    }
+                    if (rule != null)
+                    {
+                        matched = true;
+                        _ = _scheduler.PlayRuleNowAsync(rule);
+                    }
+                }
+                await WriteResponseAsync(stream, matched ? 200 : 404, matched ? "OK" : "Not Found",
+                    "application/json; charset=utf-8", matched ? "{\"ok\":true}" : "{\"ok\":false,\"error\":\"rule_not_found\"}", ct);
+                return;
+            }
+
+            if (method == "POST" && path == "/api/emergency/start")
+            {
+                var audioPath = _settings.EmergencyAudioPath;
+                if (string.IsNullOrWhiteSpace(audioPath) || !File.Exists(audioPath))
+                {
+                    var emergencyText = !string.IsNullOrWhiteSpace(_settings.EmergencyTtsText)
+                        ? _settings.EmergencyTtsText
+                        : "Dikkat! Acil durum anonsu. Lütfen en yakın acil çıkış kapılarını kullanarak salonu sakin bir şekilde terk ediniz.";
+                    var wav = Path.Combine(AppPaths.AudioLibraryDirectory, "emergency_tts.wav");
+                    audioPath = await _ttsService.SynthesizeToWavAsync(emergencyText, wav, _settings.TtsVoiceName, _settings.TtsRate, ct);
+                }
+                _ = _duckingEngine.TriggerEmergencyAsync(audioPath, _settings.GetActiveProfile().AudioSettings);
+                await WriteResponseAsync(stream, 200, "OK", "application/json; charset=utf-8", "{\"ok\":true}", ct);
+                return;
+            }
+
+            if (method == "POST" && path == "/api/emergency/stop")
+            {
+                _duckingEngine.StopEmergency();
+                await WriteResponseAsync(stream, 200, "OK", "application/json; charset=utf-8", "{\"ok\":true}", ct);
+                return;
+            }
+
+            if (method == "POST" && path == "/api/workout/start" && _workoutTimer != null)
+            {
+                _workoutTimer.Start(_settings.WorkoutTimer);
+                await WriteResponseAsync(stream, 200, "OK", "application/json; charset=utf-8", "{\"ok\":true}", ct);
+                return;
+            }
+
+            if (method == "POST" && path == "/api/workout/stop" && _workoutTimer != null)
+            {
+                _workoutTimer.Stop();
                 await WriteResponseAsync(stream, 200, "OK", "application/json; charset=utf-8", "{\"ok\":true}", ct);
                 return;
             }
@@ -271,8 +357,15 @@ public sealed class LocalWebControlService : IDisposable
 
     private bool IsAuthorized(string pinHeader)
     {
-        var required = _settings.WebControlPin?.Trim();
-        return string.IsNullOrEmpty(required) || string.Equals(required, pinHeader.Trim(), StringComparison.Ordinal);
+        var requiredPin = _settings.WebControlPin?.Trim();
+        var requiredToken = _settings.WebControlApiToken?.Trim();
+        if (string.IsNullOrEmpty(requiredPin) && string.IsNullOrEmpty(requiredToken))
+            return true;
+        if (!string.IsNullOrEmpty(requiredPin) && string.Equals(requiredPin, pinHeader.Trim(), StringComparison.Ordinal))
+            return true;
+        if (!string.IsNullOrEmpty(requiredToken) && string.Equals(requiredToken, pinHeader.Trim(), StringComparison.Ordinal))
+            return true;
+        return false;
     }
 
     private static async Task<(string Method, string Path, string Body, string PinHeader)> ReadHttpRequestAsync(NetworkStream stream, CancellationToken ct)
@@ -317,9 +410,11 @@ public sealed class LocalWebControlService : IDisposable
             {
                 contentLength = Math.Min(len, 1024 * 1024);
             }
-            else if (lines[i].StartsWith("X-Pin:", StringComparison.OrdinalIgnoreCase))
+            else if (lines[i].StartsWith("X-Pin:", StringComparison.OrdinalIgnoreCase) ||
+                     lines[i].StartsWith("X-Api-Token:", StringComparison.OrdinalIgnoreCase))
             {
-                pinHeader = lines[i]["X-Pin:".Length..].Trim();
+                var idx = lines[i].IndexOf(':');
+                if (idx > 0) pinHeader = lines[i][(idx + 1)..].Trim();
             }
         }
 
@@ -592,6 +687,16 @@ public sealed class LocalWebControlService : IDisposable
         <button class="btn-tint" onclick="post('/api/pause','15 dk duraklatıldı')">⏸ 15 dk Duraklat</button>
         <button class="btn-green" onclick="post('/api/resume','Devam edildi')">▶ Devam Et</button>
       </div>
+      <div id="mediaInfo" style="margin-top:8px;font-size:12px;color:var(--muted);display:none">🎵 <span id="mediaTitle"></span></div>
+    </div>
+
+    <div class="card">
+      <div class="section-label">Acil Durum &amp; HIIT Zamanlayıcı</div>
+      <div class="row-2" style="margin-top:0">
+        <button id="emgBtn" class="btn-danger" style="width:100%" onclick="toggleEmergency()">🚨 Acil Durum</button>
+        <button id="hiitBtn" class="btn-tint" onclick="toggleWorkout()">⏱ HIIT Başlat</button>
+      </div>
+      <div id="hiitStatus" style="margin-top:8px;font-size:13px;font-weight:600;color:var(--blue);display:none"></div>
     </div>
 
     <div class="card">
@@ -739,7 +844,36 @@ async function refresh(){
     } else {
       np.classList.remove('active');
     }
+    const mi = document.getElementById('mediaInfo');
+    if (d.mediaTitle) {
+      mi.style.display = 'block';
+      document.getElementById('mediaTitle').textContent = d.mediaTitle;
+    } else {
+      mi.style.display = 'none';
+    }
+    window._emgActive = !!d.emergencyActive;
+    const emgBtn = document.getElementById('emgBtn');
+    emgBtn.textContent = d.emergencyActive ? '🛑 Acil Durumu Durdur' : '🚨 Acil Durum';
+    window._hiitRunning = !!(d.workout && d.workout.running);
+    const hiitBtn = document.getElementById('hiitBtn');
+    const hiitSt = document.getElementById('hiitStatus');
+    if (d.workout && d.workout.running) {
+      hiitBtn.textContent = '⏹ HIIT Durdur';
+      hiitSt.style.display = 'block';
+      hiitSt.textContent = d.workout.phase + ' • Tur ' + d.workout.round + '/' + d.workout.totalRounds + ' (' + d.workout.remainingSeconds + 's)';
+    } else {
+      hiitBtn.textContent = '⏱ HIIT Başlat';
+      hiitSt.style.display = 'none';
+    }
   } catch {}
+}
+async function toggleEmergency(){
+  if (window._emgActive) await post('/api/emergency/stop','Acil durum durduruldu');
+  else await post('/api/emergency/start','ACİL DURUM ANONSU BAŞLATILDI');
+}
+async function toggleWorkout(){
+  if (window._hiitRunning) await post('/api/workout/stop','HIIT zamanlayıcı durduruldu');
+  else await post('/api/workout/start','HIIT zamanlayıcı başlatıldı');
 }
 async function post(url, msg, payload){
   const opts = {method:'POST'};

@@ -14,12 +14,14 @@ public sealed class DuckingEngine : IDisposable
     private readonly INotificationService _notificationService;
     private readonly IClock _clock;
     private readonly ILogger<DuckingEngine> _logger;
+    private readonly IMediaTransportService? _mediaTransport;
 
     private readonly object _queueLock = new();
     private readonly PriorityQueue<AnnouncementRequest, (int NegPriority, long Seq)> _queue = new();
     private long _sequenceCounter;
     private Task? _processingTask;
     private CancellationTokenSource? _cts;
+    private bool _mediaPausedByEngine;
 
     private sealed class TrackedSession
     {
@@ -46,6 +48,7 @@ public sealed class DuckingEngine : IDisposable
     public string? CurrentFileName { get; private set; }
     public double PlaybackProgress { get; private set; }
     public int CurrentDuckPercent => _isDucked ? _activeDuckLevelPercent : 100;
+    public bool IsEmergencyActive { get; private set; }
 
     public int QueueCount
     {
@@ -61,7 +64,8 @@ public sealed class DuckingEngine : IDisposable
         IHistoryStore historyStore,
         INotificationService notificationService,
         IClock clock,
-        ILogger<DuckingEngine> logger)
+        ILogger<DuckingEngine> logger,
+        IMediaTransportService? mediaTransport = null)
     {
         _sessionService = sessionService;
         _playerService = playerService;
@@ -70,6 +74,7 @@ public sealed class DuckingEngine : IDisposable
         _notificationService = notificationService;
         _clock = clock;
         _logger = logger;
+        _mediaTransport = mediaTransport;
 
         _sessionService.NewSessionDetected += OnNewSessionDetected;
     }
@@ -149,12 +154,36 @@ public sealed class DuckingEngine : IDisposable
 
     public void CancelAll()
     {
+        IsEmergencyActive = false;
         lock (_queueLock)
         {
             _queue.Clear();
             _cts?.Cancel();
         }
         RaiseStatusChanged();
+    }
+
+    public Task TriggerEmergencyAsync(string filePath, AudioSettings settings, string label = "ACİL DURUM ANONSU")
+    {
+        CancelAll();
+        IsEmergencyActive = true;
+        var req = new AnnouncementRequest
+        {
+            RuleName = label,
+            FilePath = filePath,
+            Priority = 1000,
+            VolumeOverride = 100,
+            DuckLevelOverride = 0,
+            IsEmergency = true,
+            IsManual = true
+        };
+        return EnqueueAsync(req, settings);
+    }
+
+    public void StopEmergency()
+    {
+        if (!IsEmergencyActive) return;
+        CancelAll();
     }
 
     public async Task BeginManualDuckAsync(AudioSettings settings, string label = "Canlı Mikrofon", CancellationToken ct = default)
@@ -253,34 +282,55 @@ public sealed class DuckingEngine : IDisposable
                 }
 
                 var settings = _currentSettings;
-                int targetDuckPercent = next.DuckLevelOverride ?? settings.DuckLevelPercent;
+                var effectiveLevels = settings.GetEffectiveLevels(TimeOnly.FromDateTime(_clock.LocalNow.DateTime));
+                int targetDuckPercent = next.IsEmergency
+                    ? 0
+                    : next.DuckLevelOverride ?? effectiveLevels.DuckLevelPercent;
 
-                if (!duckedForBatch)
+                bool shouldPauseMedia = (next.PauseMediaOverride ?? settings.PauseMediaInsteadOfDuck) && _mediaTransport != null;
+                if (shouldPauseMedia && !_mediaPausedByEngine)
                 {
-                    bool shouldDuck = ShouldDuck(settings);
+                    _mediaPausedByEngine = await _mediaTransport!.PauseMediaIfPlayingAsync(ct);
+                }
+
+                if (!duckedForBatch && !_mediaPausedByEngine)
+                {
+                    bool shouldDuck = next.IsEmergency || ShouldDuck(settings);
                     if (shouldDuck)
                     {
                         await TransitionToAsync(DuckingState.PreDelay);
-                        if (settings.PreDelayMs > 0)
+                        if (!next.IsEmergency && settings.PreDelayMs > 0)
                             await _clock.DelayAsync(TimeSpan.FromMilliseconds(settings.PreDelayMs), ct);
 
                         await FadeOutAsync(settings, targetDuckPercent, ct);
                         duckedForBatch = true;
                     }
                 }
-                else if (targetDuckPercent != _activeDuckLevelPercent)
+                else if (duckedForBatch && targetDuckPercent != _activeDuckLevelPercent)
                 {
                     // Adjust duck level smoothly for the next queued rule if override differs
                     await AdjustDuckLevelAsync(settings, targetDuckPercent, ct);
                 }
 
-                await PlayAnnouncementItemAsync(next, settings, ct);
+                if (next.IsEmergency)
+                {
+                    while (IsEmergencyActive && !ct.IsCancellationRequested)
+                    {
+                        await PlayAnnouncementItemAsync(next, settings, ct);
+                        if (IsEmergencyActive && !ct.IsCancellationRequested)
+                            await _clock.DelayAsync(TimeSpan.FromMilliseconds(800), ct);
+                    }
+                }
+                else
+                {
+                    await PlayAnnouncementItemAsync(next, settings, ct);
+                }
 
                 // Brief post-delay check: if another announcement is queued, stay ducked!
                 if (QueueCount == 0 && duckedForBatch)
                 {
                     await TransitionToAsync(DuckingState.PostDelay);
-                    if (settings.PostDelayMs > 0)
+                    if (!next.IsEmergency && settings.PostDelayMs > 0)
                         await _clock.DelayAsync(TimeSpan.FromMilliseconds(settings.PostDelayMs), ct);
                 }
             }
@@ -296,9 +346,15 @@ public sealed class DuckingEngine : IDisposable
         }
         finally
         {
+            IsEmergencyActive = false;
             if (duckedForBatch || _isDucked)
             {
                 await FadeInAndRestoreAsync(_currentSettings);
+            }
+            if (_mediaPausedByEngine && _mediaTransport != null)
+            {
+                _mediaPausedByEngine = false;
+                await _mediaTransport.ResumeMediaAsync(CancellationToken.None);
             }
             CurrentRuleName = null;
             CurrentFileName = null;
@@ -463,15 +519,23 @@ public sealed class DuckingEngine : IDisposable
         PlaybackProgress = 0;
         RaiseStatusChanged();
 
-        var volumePercent = item.VolumeOverride ?? settings.AnnouncementVolumePercent;
+        var effectiveLevels = settings.GetEffectiveLevels(TimeOnly.FromDateTime(_clock.LocalNow.DateTime));
+        var volumePercent = item.IsEmergency ? 100 : (item.VolumeOverride ?? effectiveLevels.AnnouncementVolumePercent);
         var volume01 = Math.Clamp(volumePercent / 100f, 0f, 1f);
+        var primaryDeviceId = item.OutputDeviceOverride ?? settings.OutputDeviceId;
+        var secondaryDevices = string.IsNullOrWhiteSpace(item.OutputDeviceOverride)
+            ? settings.SecondaryOutputDeviceIds
+            : null;
+        var ambientBedPath = !string.IsNullOrWhiteSpace(item.AmbientBedPath) ? item.AmbientBedPath : settings.TtsAmbientBedPath;
+        var ambientBedVol01 = Math.Clamp((!string.IsNullOrWhiteSpace(item.AmbientBedPath) ? item.AmbientBedVolumePercent : settings.TtsAmbientBedVolumePercent) / 100f, 0f, 1f);
         var startedAt = _clock.UtcNow;
 
         try
         {
             if (!string.IsNullOrWhiteSpace(item.PreJinglePath) && _playerService.FileExists(item.PreJinglePath))
             {
-                await _playerService.PlayAsync(item.PreJinglePath, volume01, settings.OutputDeviceId, false, null, ct);
+                await _playerService.PlayAsync(item.PreJinglePath, volume01, primaryDeviceId, false, null, ct,
+                    secondaryOutputDeviceIds: secondaryDevices);
             }
 
             var baseEffects = settings.Effects ?? new AudioEffectSettings();
@@ -495,12 +559,16 @@ public sealed class DuckingEngine : IDisposable
                     RaiseStatusChanged();
                 });
 
-                await _playerService.PlayAsync(item.FilePath, volume01, settings.OutputDeviceId, settings.NormalizeAnnouncements, progress, ct, settings.AutoTrimSilence, effectiveEffects, settings.VoiceClarityEnabled);
+                await _playerService.PlayAsync(item.FilePath, volume01, primaryDeviceId, settings.NormalizeAnnouncements, progress, ct,
+                    settings.AutoTrimSilence, effectiveEffects, settings.VoiceClarityEnabled,
+                    secondaryDevices, ambientBedPath, ambientBedVol01);
 
                 if (!string.IsNullOrWhiteSpace(item.SecondaryFilePath) && _playerService.FileExists(item.SecondaryFilePath))
                 {
                     await _clock.DelayAsync(TimeSpan.FromMilliseconds(400), ct);
-                    await _playerService.PlayAsync(item.SecondaryFilePath, volume01, settings.OutputDeviceId, settings.NormalizeAnnouncements, null, ct, settings.AutoTrimSilence, effectiveEffects, settings.VoiceClarityEnabled);
+                    await _playerService.PlayAsync(item.SecondaryFilePath, volume01, primaryDeviceId, settings.NormalizeAnnouncements, null, ct,
+                        settings.AutoTrimSilence, effectiveEffects, settings.VoiceClarityEnabled,
+                        secondaryDevices, ambientBedPath, ambientBedVol01);
                 }
 
                 if (i < repeats - 1 && item.RepeatDelayMs > 0)
@@ -509,7 +577,8 @@ public sealed class DuckingEngine : IDisposable
 
             if (!string.IsNullOrWhiteSpace(item.PostJinglePath) && _playerService.FileExists(item.PostJinglePath))
             {
-                await _playerService.PlayAsync(item.PostJinglePath, volume01, settings.OutputDeviceId, false, null, ct);
+                await _playerService.PlayAsync(item.PostJinglePath, volume01, primaryDeviceId, false, null, ct,
+                    secondaryOutputDeviceIds: secondaryDevices);
             }
 
             PlaybackProgress = 1.0;

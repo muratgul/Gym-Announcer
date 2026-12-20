@@ -49,7 +49,10 @@ public sealed class AudioPlayerService : IAudioPlayerService
         CancellationToken cancellationToken,
         bool autoTrimSilence = false,
         AudioEffectSettings? effects = null,
-        bool voiceClarity = false)
+        bool voiceClarity = false,
+        IReadOnlyList<string>? secondaryOutputDeviceIds = null,
+        string? ambientBedPath = null,
+        float ambientBedVolume01 = 0.15f)
     {
         if (!FileExists(filePath))
             throw new FileNotFoundException("Audio file not found", filePath);
@@ -66,6 +69,47 @@ public sealed class AudioPlayerService : IAudioPlayerService
             trimLength = analysis.TrimLength;
         }
 
+        var extraDevices = secondaryOutputDeviceIds?
+            .Where(id => !string.IsNullOrWhiteSpace(id) && !string.Equals(id, outputDeviceId, StringComparison.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (extraDevices == null || extraDevices.Count == 0)
+        {
+            await PlayOnDeviceAsync(filePath, volume01, gain, trimStart, trimLength, outputDeviceId,
+                progress, cancellationToken, effects, voiceClarity, ambientBedPath, ambientBedVolume01);
+            return;
+        }
+
+        var tasks = new List<Task>(1 + extraDevices.Count)
+        {
+            PlayOnDeviceAsync(filePath, volume01, gain, trimStart, trimLength, outputDeviceId,
+                progress, cancellationToken, effects, voiceClarity, ambientBedPath, ambientBedVolume01)
+        };
+
+        foreach (var extraId in extraDevices)
+        {
+            tasks.Add(PlayOnDeviceAsync(filePath, volume01, gain, trimStart, trimLength, extraId,
+                null, cancellationToken, effects, voiceClarity, ambientBedPath, ambientBedVolume01));
+        }
+
+        await Task.WhenAll(tasks);
+    }
+
+    private async Task PlayOnDeviceAsync(
+        string filePath,
+        float volume01,
+        float gain,
+        TimeSpan? trimStart,
+        TimeSpan? trimLength,
+        string? outputDeviceId,
+        IProgress<double>? progress,
+        CancellationToken cancellationToken,
+        AudioEffectSettings? effects,
+        bool voiceClarity,
+        string? ambientBedPath,
+        float ambientBedVolume01)
+    {
         using var enumerator = new MMDeviceEnumerator();
         using var device = ResolveOutputDevice(enumerator, outputDeviceId);
         var reader = OpenReader(filePath, out var waveStream);
@@ -92,8 +136,36 @@ public sealed class AudioPlayerService : IAudioPlayerService
         }
 
         var effectiveVolume = Math.Clamp(volume01 * gain, 0f, 1.5f);
-        var volProvider = new VolumeSampleProvider(sampleProvider) { Volume = effectiveVolume };
+        ISampleProvider mainVolProvider = new VolumeSampleProvider(sampleProvider) { Volume = effectiveVolume };
 
+        WaveStream? bedStream = null;
+        if (!string.IsNullOrWhiteSpace(ambientBedPath) && FileExists(ambientBedPath) && ambientBedVolume01 > 0.005f)
+        {
+            try
+            {
+                var bedReader = OpenReader(ambientBedPath, out bedStream);
+                ISampleProvider bedProvider = bedReader;
+                if (bedProvider.WaveFormat.SampleRate != mainVolProvider.WaveFormat.SampleRate)
+                    bedProvider = new WdlResamplingSampleProvider(bedProvider, mainVolProvider.WaveFormat.SampleRate);
+                if (bedProvider.WaveFormat.Channels != mainVolProvider.WaveFormat.Channels)
+                {
+                    bedProvider = mainVolProvider.WaveFormat.Channels == 2
+                        ? new MonoToStereoSampleProvider(bedProvider)
+                        : new StereoToMonoSampleProvider(bedProvider);
+                }
+                var bedVol = new VolumeSampleProvider(bedProvider) { Volume = Math.Clamp(ambientBedVolume01, 0f, 0.5f) };
+                var mixer = new MixingSampleProvider(new[] { mainVolProvider, bedVol }) { ReadFully = false };
+                mainVolProvider = mixer;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not mix ambient bed {Path}", ambientBedPath);
+                bedStream?.Dispose();
+                bedStream = null;
+            }
+        }
+
+        using var bedCleanup = bedStream;
         using var output = new WasapiOut(device, AudioClientShareMode.Shared, true, 100);
         var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -105,7 +177,7 @@ public sealed class AudioPlayerService : IAudioPlayerService
                 tcs.TrySetResult();
         };
 
-        output.Init(volProvider);
+        output.Init(mainVolProvider);
         output.Play();
 
         using var reg = cancellationToken.Register(() =>
@@ -171,6 +243,8 @@ public sealed class AudioPlayerService : IAudioPlayerService
             var buffer = new float[sampleRate * channels];
 
             float maxPeak = 0f;
+            double sumSquares = 0;
+            long sampleCount = 0;
             long totalFrames = 0;
             long firstSoundFrame = -1;
             long lastSoundFrame = -1;
@@ -185,7 +259,10 @@ public sealed class AudioPlayerService : IAudioPlayerService
                     float frameMax = 0f;
                     for (int c = 0; c < channels; c++)
                     {
-                        var abs = Math.Abs(buffer[f * channels + c]);
+                        var sample = buffer[f * channels + c];
+                        sumSquares += sample * (double)sample;
+                        sampleCount++;
+                        var abs = Math.Abs(sample);
                         if (abs > frameMax) frameMax = abs;
                     }
 
@@ -200,8 +277,14 @@ public sealed class AudioPlayerService : IAudioPlayerService
             }
 
             float gain = 1.0f;
-            if (normalize && maxPeak >= 0.01f)
-                gain = Math.Clamp(0.90f / maxPeak, 0.5f, 2.5f);
+            if (normalize && maxPeak >= 0.01f && sampleCount > 0)
+            {
+                var rms = (float)Math.Sqrt(sumSquares / sampleCount);
+                // Target ~-16 LUFS equivalent RMS (~0.16), capped so peaks stay <= 0.92
+                var rmsGain = rms > 0.002f ? 0.16f / rms : 1.0f;
+                var peakLimit = 0.92f / maxPeak;
+                gain = Math.Clamp(Math.Min(rmsGain, peakLimit), 0.4f, 3.0f);
+            }
 
             TimeSpan? trimStart = null;
             TimeSpan? trimLength = null;

@@ -14,6 +14,9 @@
             <DockPanel>
                 <Button Content="+ Yeni Anons" Command="{Binding AddRuleCommand}"
                         Style="{StaticResource iOSPrimaryButton}" DockPanel.Dock="Right" />
+                <Button Content="🎙️ Ses Kaydet" Command="{Binding ToggleRecordingCommand}"
+                        Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" Margin="0,0,8,0"
+                        ToolTip="Mikrofondan doğrudan anons kaydedin (Başlat / Durdur)" />
                 <Button Content="📅 Haftalık Program" Command="{Binding ToggleWeeklyScheduleCommand}"
                         Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" Margin="0,0,8,0"
                         ToolTip="Tüm aktif kuralların haftalık gün ve saat dağılımını görüntüle" />
@@ -42,6 +45,44 @@
                     </StackPanel>
                 </DockPanel>
             </Border>
+
+            <TextBlock Text="{Binding RecordingStatus}" Style="{StaticResource iOSCaptionText}"
+                       Foreground="{DynamicResource IosBlueBrush}" Margin="4,6,0,0" />
+
+            <Expander Header="🏋️ Grup Dersleri &amp; Stüdyo Hatırlatıcıları (.ics)" Margin="0,8,0,0"
+                      Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold">
+                <Border Style="{StaticResource iOSCard}" Margin="0,6,0,0">
+                    <StackPanel>
+                        <WrapPanel Margin="0,0,0,8">
+                            <TextBox Text="{Binding NewClassName}" Style="{StaticResource iOSTextBox}" MinWidth="140" Padding="8,5" Margin="0,0,6,4" ToolTip="Ders Adı (ör. Spinning)" />
+                            <TextBox Text="{Binding NewClassStudio}" Style="{StaticResource iOSTextBox}" MinWidth="110" Padding="8,5" Margin="0,0,6,4" ToolTip="Stüdyo" />
+                            <TextBlock Text="Saat:" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" Margin="2,0,4,4" />
+                            <TextBox Text="{Binding NewClassTime}" Style="{StaticResource iOSTextBox}" MinWidth="78" Padding="6,5" HorizontalContentAlignment="Center" Margin="0,0,6,4" ToolTip="Başlangıç (HH:mm)" />
+                            <TextBlock Text="Önce (dk):" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" Margin="2,0,4,4" />
+                            <TextBox Text="{Binding NewClassRemindMin}" Style="{StaticResource iOSTextBox}" MinWidth="56" Padding="6,5" HorizontalContentAlignment="Center" Margin="0,0,8,4" ToolTip="Kaç dk önce" />
+                            <Button Content="+ Ekle" Command="{Binding AddClassScheduleCommand}" Style="{StaticResource iOSPrimaryButton}" Padding="10,6" Margin="0,0,6,4" />
+                            <Button Content="📥 .ics İçe Aktar" Command="{Binding ImportIcsClassSchedulesCommand}" Style="{StaticResource iOSSecondaryButton}" Padding="10,6" Margin="0,0,0,4" />
+                        </WrapPanel>
+                        <ItemsControl ItemsSource="{Binding ClassSchedules}" MaxHeight="130">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,2">
+                                        <Button Content="✕" Command="{Binding DataContext.DeleteClassScheduleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" Style="{StaticResource iOSDestructiveButton}"
+                                                DockPanel.Dock="Right" Padding="6,2" FontSize="10" Margin="4,0,0,0" />
+                                        <Button Content="▶ Test" Command="{Binding DataContext.PlayClassReminderNowCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}" Style="{StaticResource iOSSecondaryButton}"
+                                                DockPanel.Dock="Right" Padding="6,2" FontSize="10" />
+                                        <TextBlock Text="{Binding StartTime}" FontWeight="Bold" Foreground="{DynamicResource IosBlueBrush}" Width="50" />
+                                        <TextBlock Text="{Binding ClassName}" Style="{StaticResource iOSBodyText}" Margin="6,0" />
+                                        <TextBlock Text="{Binding Studio}" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </Expander>
         </StackPanel>
 
         <!-- Empty State -->

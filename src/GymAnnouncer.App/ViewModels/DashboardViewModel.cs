@@ -21,10 +21,14 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
     private readonly ITtsService _ttsService;
     private readonly PushToTalkService _pushToTalkService;
     private readonly INotificationService _notificationService;
+    private readonly IExternalNotificationService? _externalNotificationService;
+    private readonly IMediaTransportService? _mediaTransportService;
+    private readonly WorkoutTimerService? _workoutTimer;
     private readonly DispatcherTimer _uiTimer;
     private AppSettings _settings = new();
     private DateTimeOffset? _silenceStartedUtc;
     private bool _silenceNotified;
+    private int _mediaPollCounter;
 
     [ObservableProperty] private bool _isRunning;
     [ObservableProperty] private bool _isPaused;
@@ -46,6 +50,13 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _quickTtsText = string.Empty;
     [ObservableProperty] private string _newTemplateTitle = string.Empty;
     [ObservableProperty] private bool _isSilenceAlertVisible;
+    [ObservableProperty] private bool _isEmergencyActive;
+    [ObservableProperty] private string _currentMediaTitle = string.Empty;
+    [ObservableProperty] private bool _isWorkoutRunning;
+    [ObservableProperty] private string _workoutStatusText = string.Empty;
+    [ObservableProperty] private int _workoutWorkSec = 40;
+    [ObservableProperty] private int _workoutRestSec = 20;
+    [ObservableProperty] private int _workoutRounds = 8;
 
     public ObservableCollection<TtsTemplateItem> TtsTemplates { get; } = new();
     public ObservableCollection<TimelineItem> TodayTimeline { get; } = new();
@@ -58,7 +69,10 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         ISettingsStore settingsStore,
         ITtsService ttsService,
         PushToTalkService pushToTalkService,
-        INotificationService notificationService)
+        INotificationService notificationService,
+        IExternalNotificationService? externalNotificationService = null,
+        IMediaTransportService? mediaTransportService = null,
+        WorkoutTimerService? workoutTimer = null)
     {
         _scheduler = scheduler;
         _duckingEngine = duckingEngine;
@@ -67,9 +81,22 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
         _ttsService = ttsService;
         _pushToTalkService = pushToTalkService;
         _notificationService = notificationService;
+        _externalNotificationService = externalNotificationService;
+        _mediaTransportService = mediaTransportService;
+        _workoutTimer = workoutTimer;
 
         _scheduler.ScheduleUpdated += (_, _) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(RefreshAll);
         _duckingEngine.StatusChanged += (_, _) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(RefreshPlaybackState);
+        if (_workoutTimer != null)
+        {
+            _workoutTimer.StateChanged += (_, st) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+            {
+                IsWorkoutRunning = st.IsRunning;
+                WorkoutStatusText = st.IsRunning
+                    ? $"{st.Phase} • {st.CurrentRound}/{st.TotalRounds} ({st.RemainingSeconds}s)"
+                    : (st.Phase == WorkoutPhase.Finished ? "HIIT Tamamlandı!" : string.Empty);
+            });
+        }
 
         _uiTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _uiTimer.Tick += (_, _) => OnUiTick();
@@ -79,6 +106,9 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
     public void LoadSettings(AppSettings settings)
     {
         _settings = settings;
+        WorkoutWorkSec = settings.WorkoutTimer.WorkSeconds;
+        WorkoutRestSec = settings.WorkoutTimer.RestSeconds;
+        WorkoutRounds = settings.WorkoutTimer.Rounds;
         TtsTemplates.Clear();
         foreach (var t in settings.TtsTemplates)
             TtsTemplates.Add(t);
@@ -138,6 +168,8 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
                         {
                             _silenceNotified = true;
                             _notificationService.ShowWarning("Müzik Kesintisi Uyarısı", "Salonda arka plan müziği algılanamıyor.");
+                            if (_externalNotificationService != null && _settings.Notifications.NotifyOnSilenceAlert)
+                                _ = _externalNotificationService.SendAlertAsync(_settings.Notifications, "Müzik Kesintisi Uyarısı", "Salonda arka plan müziği algılanamıyor.");
                         }
                     }
                 }
@@ -155,6 +187,19 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
             }
         }
         catch { /* ignore */ }
+
+        if (_mediaTransportService != null && ++_mediaPollCounter >= 12)
+        {
+            _mediaPollCounter = 0;
+            _ = RefreshMediaTitleAsync();
+        }
+    }
+
+    private async Task RefreshMediaTitleAsync()
+    {
+        if (_mediaTransportService == null) return;
+        var title = await _mediaTransportService.GetCurrentMediaTitleAsync();
+        CurrentMediaTitle = title ?? string.Empty;
     }
 
     private void RefreshNextAnnouncement()
@@ -329,14 +374,81 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
 
     private async Task SpeakTtsInternalAsync(string text, string ruleName)
     {
+        var resolved = TtsTemplateResolver.Resolve(text, _settings, DateTimeOffset.Now);
         var wavPath = Path.Combine(AppPaths.AudioLibraryDirectory, $"quick_tts_{DateTime.Now:yyyyMMdd_HHmmss}.wav");
-        var actualPath = await _ttsService.SynthesizeToWavAsync(text, wavPath, voiceName: _settings.TtsVoiceName, rate: _settings.TtsRate);
+        var actualPath = await _ttsService.SynthesizeToWavAsync(resolved, wavPath, voiceName: _settings.TtsVoiceName, rate: _settings.TtsRate);
         await _duckingEngine.EnqueueAsync(new AnnouncementRequest
         {
             RuleName = ruleName,
             FilePath = actualPath,
             IsManual = true
         }, _settings.GetActiveProfile().AudioSettings);
+    }
+
+    [RelayCommand]
+    private async Task ToggleEmergencyAsync()
+    {
+        if (_duckingEngine.IsEmergencyActive)
+        {
+            _duckingEngine.StopEmergency();
+            IsEmergencyActive = false;
+            return;
+        }
+
+        var audioPath = _settings.EmergencyAudioPath;
+        if (string.IsNullOrWhiteSpace(audioPath) || !File.Exists(audioPath))
+        {
+            var emergencyText = !string.IsNullOrWhiteSpace(_settings.EmergencyTtsText)
+                ? _settings.EmergencyTtsText
+                : "Dikkat! Acil durum anonsu. Lütfen en yakın acil çıkış kapılarını kullanarak salonu sakin bir şekilde terk ediniz.";
+            var wav = Path.Combine(AppPaths.AudioLibraryDirectory, "emergency_tts.wav");
+            audioPath = await _ttsService.SynthesizeToWavAsync(emergencyText, wav, _settings.TtsVoiceName, _settings.TtsRate);
+        }
+
+        IsEmergencyActive = true;
+        if (_externalNotificationService != null && _settings.Notifications.NotifyOnEmergency)
+            _ = _externalNotificationService.SendAlertAsync(_settings.Notifications, "ACİL DURUM ANONSU", "Salon acil durum anonsu tetiklendi.");
+
+        _ = _duckingEngine.TriggerEmergencyAsync(audioPath, _settings.GetActiveProfile().AudioSettings);
+    }
+
+    [RelayCommand]
+    private async Task ToggleWorkoutTimerAsync()
+    {
+        if (_workoutTimer == null) return;
+        if (_workoutTimer.IsRunning)
+        {
+            _workoutTimer.Stop();
+            return;
+        }
+
+        _settings.WorkoutTimer.WorkSeconds = Math.Clamp(WorkoutWorkSec, 5, 600);
+        _settings.WorkoutTimer.RestSeconds = Math.Clamp(WorkoutRestSec, 0, 300);
+        _settings.WorkoutTimer.Rounds = Math.Clamp(WorkoutRounds, 1, 50);
+        await _settingsStore.SaveAsync(_settings);
+        _workoutTimer.Start(_settings.WorkoutTimer);
+    }
+
+    public void AdjustWorkoutWork(int delta) => WorkoutWorkSec = Math.Clamp(WorkoutWorkSec + delta, 5, 600);
+    public void AdjustWorkoutRest(int delta) => WorkoutRestSec = Math.Clamp(WorkoutRestSec + delta, 0, 300);
+    public void AdjustWorkoutRounds(int delta) => WorkoutRounds = Math.Clamp(WorkoutRounds + delta, 1, 50);
+
+    [RelayCommand]
+    private void StepWorkoutWork(string? deltaStr)
+    {
+        if (int.TryParse(deltaStr, out var d)) AdjustWorkoutWork(d);
+    }
+
+    [RelayCommand]
+    private void StepWorkoutRest(string? deltaStr)
+    {
+        if (int.TryParse(deltaStr, out var d)) AdjustWorkoutRest(d);
+    }
+
+    [RelayCommand]
+    private void StepWorkoutRounds(string? deltaStr)
+    {
+        if (int.TryParse(deltaStr, out var d)) AdjustWorkoutRounds(d);
     }
 
     public void Dispose()

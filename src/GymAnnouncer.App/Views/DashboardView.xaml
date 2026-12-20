@@ -234,6 +234,80 @@
                     </ItemsControl>
                 </ScrollViewer>
             </Border>
+
+            <!-- Emergency Panic, Media & HIIT Workout Timer -->
+            <TextBlock Text="Acil Durum, Medya &amp; HIIT Zamanlayıcı" Style="{StaticResource iOSSectionHeader}" Margin="0,12,0,6" />
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Style="{StaticResource iOSCard}">
+                    <StackPanel>
+                        <TextBlock Text="Acil Durum &amp; Çalan Müzik" Style="{StaticResource iOSBodyText}" FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <Button Content="🚨 Acil Durum Anonsu (Başlat / Durdur)"
+                                Command="{Binding ToggleEmergencyCommand}"
+                                Style="{StaticResource iOSDestructiveButton}" Padding="12,10" />
+                        <TextBlock Text="{Binding CurrentMediaTitle, StringFormat=🎵 Çalan Medya: {0}}"
+                                   Style="{StaticResource iOSCaptionText}" Margin="0,10,0,0"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Border>
+
+                <Border Grid.Column="2" Style="{StaticResource iOSCard}">
+                    <StackPanel>
+                        <TextBlock Text="HIIT / Antrenman Zamanlayıcı" Style="{StaticResource iOSBodyText}" FontWeight="SemiBold" Margin="0,0,0,8" />
+                        <WrapPanel Margin="0,0,0,10">
+                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6" VerticalAlignment="Center">
+                                <TextBlock Text="Çalış (sn):" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <Button Content="−" Command="{Binding StepWorkoutWorkCommand}" CommandParameter="-5"
+                                        Style="{StaticResource iOSSecondaryButton}" Padding="8,4" FontWeight="Bold" />
+                                <TextBox Text="{Binding WorkoutWorkSec, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource iOSTextBox}" MinWidth="54" Padding="6,4"
+                                         HorizontalContentAlignment="Center" Margin="4,0"
+                                         PreviewMouseWheel="WorkoutWork_PreviewMouseWheel"
+                                         ToolTip="Fare tekerleği veya +/- ile değiştirin" />
+                                <Button Content="+" Command="{Binding StepWorkoutWorkCommand}" CommandParameter="5"
+                                        Style="{StaticResource iOSSecondaryButton}" Padding="8,4" FontWeight="Bold" />
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,0,12,6" VerticalAlignment="Center">
+                                <TextBlock Text="Dinlen (sn):" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <Button Content="−" Command="{Binding StepWorkoutRestCommand}" CommandParameter="-5"
+                                        Style="{StaticResource iOSSecondaryButton}" Padding="8,4" FontWeight="Bold" />
+                                <TextBox Text="{Binding WorkoutRestSec, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource iOSTextBox}" MinWidth="54" Padding="6,4"
+                                         HorizontalContentAlignment="Center" Margin="4,0"
+                                         PreviewMouseWheel="WorkoutRest_PreviewMouseWheel"
+                                         ToolTip="Fare tekerleği veya +/- ile değiştirin" />
+                                <Button Content="+" Command="{Binding StepWorkoutRestCommand}" CommandParameter="5"
+                                        Style="{StaticResource iOSSecondaryButton}" Padding="8,4" FontWeight="Bold" />
+                            </StackPanel>
+
+                            <StackPanel Orientation="Horizontal" Margin="0,0,0,6" VerticalAlignment="Center">
+                                <TextBlock Text="Tur:" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" Margin="0,0,6,0" />
+                                <Button Content="−" Command="{Binding StepWorkoutRoundsCommand}" CommandParameter="-1"
+                                        Style="{StaticResource iOSSecondaryButton}" Padding="8,4" FontWeight="Bold" />
+                                <TextBox Text="{Binding WorkoutRounds, UpdateSourceTrigger=PropertyChanged}"
+                                         Style="{StaticResource iOSTextBox}" MinWidth="48" Padding="6,4"
+                                         HorizontalContentAlignment="Center" Margin="4,0"
+                                         PreviewMouseWheel="WorkoutRounds_PreviewMouseWheel"
+                                         ToolTip="Fare tekerleği veya +/- ile değiştirin" />
+                                <Button Content="+" Command="{Binding StepWorkoutRoundsCommand}" CommandParameter="1"
+                                        Style="{StaticResource iOSSecondaryButton}" Padding="8,4" FontWeight="Bold" />
+                            </StackPanel>
+                        </WrapPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="⏱ HIIT Başlat / Durdur" Command="{Binding ToggleWorkoutTimerCommand}"
+                                    Style="{StaticResource iOSPrimaryButton}" Padding="12,8" />
+                            <TextBlock Text="{Binding WorkoutStatusText}" Style="{StaticResource iOSBodyText}" FontWeight="Bold"
+                                       Foreground="{DynamicResource IosBlueBrush}" VerticalAlignment="Center" Margin="12,0,0,0" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

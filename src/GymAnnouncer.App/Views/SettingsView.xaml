@@ -294,6 +294,76 @@
                     </DockPanel>
                 </StackPanel>
             </Border>
+
+            <!-- Gym Info, Emergency & Calendar Import -->
+            <TextBlock Text="SALON BİLGİSİ, ACİL DURUM &amp; TAKVİM" Style="{StaticResource iOSSectionHeader}" />
+            <Border Style="{StaticResource iOSCard}">
+                <StackPanel>
+                    <TextBlock Text="Salon Adı ({salon_adi} değişkeni için)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
+                    <TextBox Text="{Binding GymName}" Style="{StaticResource iOSTextBox}" Margin="0,0,0,10" />
+
+                    <TextBlock Text="Acil Durum Anons Metni (veya özel ses dosyası)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
+                    <TextBox Text="{Binding EmergencyTtsText}" Style="{StaticResource iOSTextBox}" Margin="0,0,0,6" />
+                    <DockPanel Margin="0,0,0,10">
+                        <Button Content="Ses Seç..." Command="{Binding BrowseEmergencyAudioCommand}" Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" Padding="10,6" Margin="6,0,0,0" />
+                        <TextBox Text="{Binding EmergencyAudioPath}" Style="{StaticResource iOSTextBox}" IsReadOnly="True" />
+                    </DockPanel>
+
+                    <WrapPanel>
+                        <Button Content="📥 Tatil Günlerini .ics'den İçe Aktar" Command="{Binding ImportIcsHolidaysCommand}" Style="{StaticResource iOSSecondaryButton}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Notifications, Webhook API & Branch Sync -->
+            <TextBlock Text="BİLDİRİMLER, WEBHOOK API &amp; ŞUBE SENKRONİZASYONU" Style="{StaticResource iOSSectionHeader}" />
+            <Border Style="{StaticResource iOSCard}">
+                <StackPanel>
+                    <TextBlock Text="Telegram Bot Token / Chat ID" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
+                    <Grid Margin="0,0,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="160" />
+                        </Grid.ColumnDefinitions>
+                        <TextBox Grid.Column="0" Text="{Binding TelegramBotToken}" Style="{StaticResource iOSTextBox}" ToolTip="Bot Token" />
+                        <TextBox Grid.Column="2" Text="{Binding TelegramChatId}" Style="{StaticResource iOSTextBox}" ToolTip="Chat ID" />
+                    </Grid>
+
+                    <TextBlock Text="Discord Webhook URL" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
+                    <TextBox Text="{Binding DiscordWebhookUrl}" Style="{StaticResource iOSTextBox}" Margin="0,0,0,8" />
+
+                    <WrapPanel Margin="0,0,0,10">
+                        <CheckBox Content="Müzik Kesintisi Bildir" IsChecked="{Binding NotifyOnSilenceAlert}" Margin="0,0,14,0" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <CheckBox Content="Acil Durum Bildir" IsChecked="{Binding NotifyOnEmergency}" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </WrapPanel>
+
+                    <TextBlock Text="Webhook API Token (X-Api-Token)" Style="{StaticResource iOSCaptionText}" Margin="0,0,0,4" />
+                    <TextBox Text="{Binding WebControlApiToken}" Style="{StaticResource iOSTextBox}" Margin="0,0,0,10" />
+
+                    <DockPanel Margin="0,0,0,6">
+                        <CheckBox IsChecked="{Binding BranchSyncEnabled}" Style="{StaticResource iOSToggleSwitch}" DockPanel.Dock="Right" />
+                        <TextBlock Text="Merkezi Şube Senkronizasyonu (URL veya Klasör)" Style="{StaticResource iOSBodyText}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DockPanel>
+                        <Button Content="Şimdi Senkronize Et" Command="{Binding SyncBranchNowCommand}" Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" Padding="10,6" Margin="6,0,0,0" />
+                        <TextBox Text="{Binding BranchSyncSource}" Style="{StaticResource iOSTextBox}" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Auto Updater -->
+            <TextBlock Text="GÜNCELLEME" Style="{StaticResource iOSSectionHeader}" />
+            <Border Style="{StaticResource iOSCard}">
+                <DockPanel>
+                    <Button Content="🔄 Güncellemeleri Kontrol Et" Command="{Binding CheckForUpdatesCommand}"
+                            Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="{Binding UpdateStatusText}" Style="{StaticResource iOSBodyText}" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding UpdateReleaseUrl}" Style="{StaticResource iOSCaptionText}" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

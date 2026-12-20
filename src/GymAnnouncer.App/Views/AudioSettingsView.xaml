@@ -302,6 +302,68 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </Border>
+
+            <!-- Multi-Zone Output, SMTC Media Pause & Ambient Bed -->
+            <TextBlock Text="ÇOKLU BÖLGE, MEDYA KONTROLÜ &amp; FON MÜZİĞİ" Style="{StaticResource iOSSectionHeader}" />
+            <Border Style="{StaticResource iOSCard}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <CheckBox IsChecked="{Binding PauseMediaInsteadOfDuck}" Style="{StaticResource iOSToggleSwitch}" DockPanel.Dock="Right" />
+                        <StackPanel>
+                            <TextBlock Text="Kısmak Yerine Medyayı Duraklat (SMTC)" Style="{StaticResource iOSBodyText}" FontWeight="SemiBold" />
+                            <TextBlock Text="Spotify / Windows medyayı anons süresince duraklatıp bitince devam ettirir." Style="{StaticResource iOSCaptionText}" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <TextBlock Text="Ek Ses Çıkış Bölgeleri (Multi-Zone)" Style="{StaticResource iOSBodyText}" FontWeight="SemiBold" Margin="0,4,0,4" />
+                    <ItemsControl ItemsSource="{Binding SecondaryZones}" Margin="0,0,0,10">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <CheckBox Content="{Binding Name}" IsChecked="{Binding IsSelected}" Margin="0,2"
+                                          Foreground="{DynamicResource TextPrimaryBrush}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <TextBlock Text="TTS Fon Müziği (Ambient Bed)" Style="{StaticResource iOSBodyText}" FontWeight="SemiBold" Margin="0,4,0,4" />
+                    <DockPanel Margin="0,0,0,6">
+                        <Button Content="Temizle" Command="{Binding ClearAmbientBedCommand}" Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" Padding="10,6" Margin="6,0,0,0" />
+                        <Button Content="Seç..." Command="{Binding BrowseAmbientBedCommand}" Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" Padding="10,6" Margin="6,0,0,0" />
+                        <TextBox Text="{Binding TtsAmbientBedPath}" Style="{StaticResource iOSTextBox}" IsReadOnly="True" />
+                    </DockPanel>
+                    <DockPanel>
+                        <TextBlock Text="{Binding TtsAmbientBedVolumePercent, StringFormat=Fon Seviyesi: {0}%}" Style="{StaticResource iOSCaptionText}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        <Slider Minimum="0" Maximum="50" Value="{Binding TtsAmbientBedVolumePercent}" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Time-of-Day Volume Curve -->
+            <TextBlock Text="SAAT BAZLI SES EĞRİSİ (YOĞUN SAATLER)" Style="{StaticResource iOSSectionHeader}" />
+            <Border Style="{StaticResource iOSCard}">
+                <StackPanel>
+                    <WrapPanel Margin="0,0,0,8">
+                        <TextBox Text="{Binding NewCurveStart}" Style="{StaticResource iOSTextBox}" MinWidth="78" Padding="6,5" HorizontalContentAlignment="Center" Margin="0,0,6,0" ToolTip="Başlangıç (HH:mm)" />
+                        <TextBox Text="{Binding NewCurveEnd}" Style="{StaticResource iOSTextBox}" MinWidth="78" Padding="6,5" HorizontalContentAlignment="Center" Margin="0,0,6,0" ToolTip="Bitiş (HH:mm)" />
+                        <TextBox Text="{Binding NewCurveAnnVol}" Style="{StaticResource iOSTextBox}" MinWidth="58" Padding="6,5" HorizontalContentAlignment="Center" Margin="0,0,6,0" ToolTip="Anons %" />
+                        <TextBox Text="{Binding NewCurveDuckVol}" Style="{StaticResource iOSTextBox}" MinWidth="58" Padding="6,5" HorizontalContentAlignment="Center" Margin="0,0,6,0" ToolTip="Kısma %" />
+                        <Button Content="+ Eğri Ekle" Command="{Binding AddVolumeCurvePointCommand}" Style="{StaticResource iOSPrimaryButton}" Padding="10,6" />
+                    </WrapPanel>
+                    <ItemsControl ItemsSource="{Binding VolumeCurve}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel Margin="0,2">
+                                    <Button Content="✕" Command="{Binding DataContext.DeleteVolumeCurvePointCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}" Style="{StaticResource iOSDestructiveButton}" DockPanel.Dock="Right" Padding="6,2" FontSize="10" />
+                                    <TextBlock Style="{StaticResource iOSBodyText}">
+                                        <Run Text="{Binding StartTime}" /> - <Run Text="{Binding EndTime}" /> • Anons: <Run Text="{Binding AnnouncementVolumePercent}" />% / Kısma: <Run Text="{Binding DuckLevelPercent}" />%
+                                    </TextBlock>
+                                </DockPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

@@ -5,6 +5,7 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -28,7 +29,24 @@
             </DockPanel>
         </Border>
 
-        <Border Grid.Row="1" Style="{StaticResource iOSCard}">
+        <Border Grid.Row="1" Style="{StaticResource iOSCard}" Margin="0,0,0,10">
+            <WrapPanel>
+                <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="8" Padding="10,6" Margin="0,0,8,0">
+                    <TextBlock Text="{Binding PlayedCount, StringFormat=✅ Çalındı: {0}}" Style="{StaticResource iOSCaptionText}" FontWeight="SemiBold" />
+                </Border>
+                <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="8" Padding="10,6" Margin="0,0,8,0">
+                    <TextBlock Text="{Binding SkippedCount, StringFormat=⏭ Atlandı: {0}}" Style="{StaticResource iOSCaptionText}" FontWeight="SemiBold" />
+                </Border>
+                <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="8" Padding="10,6" Margin="0,0,8,0">
+                    <TextBlock Text="{Binding ErrorCount, StringFormat=⚠️ Hata: {0}}" Style="{StaticResource iOSCaptionText}" FontWeight="SemiBold" />
+                </Border>
+                <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="8" Padding="10,6" Margin="0,0,8,0">
+                    <TextBlock Text="{Binding TotalAudioMinutes, StringFormat=⏱ Toplam Süre: {0} dk}" Style="{StaticResource iOSCaptionText}" FontWeight="SemiBold" />
+                </Border>
+            </WrapPanel>
+        </Border>
+
+        <Border Grid.Row="2" Style="{StaticResource iOSCard}">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <ItemsControl ItemsSource="{Binding Entries}">
                     <ItemsControl.ItemTemplate>

@@ -25,6 +25,9 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly DuckingEngine _duckingEngine;
     private readonly TrayNotificationService _trayService;
     private readonly LocalWebControlService _webControlService;
+    private readonly ITtsService _ttsService;
+    private readonly WorkoutTimerService _workoutTimer;
+    private readonly BranchSyncService _branchSyncService;
     private AppSettings _settings = new();
 
     public DashboardViewModel DashboardVm { get; }
@@ -33,6 +36,13 @@ public sealed partial class MainViewModel : ObservableObject
     public HistoryViewModel HistoryVm { get; }
     public SettingsViewModel SettingsVm { get; }
     public LocalizationService Loc => LocalizationService.Instance;
+    public string AppVersion { get; } = GetAppVersion();
+
+    private static string GetAppVersion()
+    {
+        var v = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version;
+        return v != null ? $"v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}" : "v1.0.5";
+    }
 
     [ObservableProperty] private NavPage _currentPage = NavPage.Dashboard;
     [ObservableProperty] private object? _currentViewModel;
@@ -43,6 +53,11 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _isPinPromptVisible;
     [ObservableProperty] private string _pinEntry = string.Empty;
     [ObservableProperty] private string _pinError = string.Empty;
+    [ObservableProperty] private bool _isHelpVisible;
+    [ObservableProperty] private HelpPageContent? _selectedHelpPage;
+    public System.Collections.ObjectModel.ObservableCollection<HelpPageContent> HelpPages { get; } = new();
+    public string HelpButtonLabel => string.Equals(_settings.Language, "en", StringComparison.OrdinalIgnoreCase) ? "❓ Help" : "❓ Yardım";
+    public string HelpCloseLabel => string.Equals(_settings.Language, "en", StringComparison.OrdinalIgnoreCase) ? "Close" : "Kapat";
     private NavPage? _pendingLockedPage;
     private bool _pendingExitKiosk;
     private bool _isUnlockedThisSession;
@@ -58,19 +73,28 @@ public sealed partial class MainViewModel : ObservableObject
         WindowsStartupService startupService,
         ITtsService ttsService,
         PushToTalkService pushToTalkService,
-        LocalWebControlService webControlService)
+        LocalWebControlService webControlService,
+        IMediaTransportService mediaTransportService,
+        IAudioRecorderService audioRecorderService,
+        WorkoutTimerService workoutTimer,
+        IExternalNotificationService externalNotificationService,
+        BranchSyncService branchSyncService,
+        UpdateCheckerService updateCheckerService)
     {
         _settingsStore = settingsStore;
         _scheduler = scheduler;
         _duckingEngine = duckingEngine;
         _trayService = trayService;
         _webControlService = webControlService;
+        _ttsService = ttsService;
+        _workoutTimer = workoutTimer;
+        _branchSyncService = branchSyncService;
 
-        DashboardVm = new DashboardViewModel(scheduler, duckingEngine, sessionService, settingsStore, ttsService, pushToTalkService, trayService);
-        AnnouncementsVm = new AnnouncementsViewModel(scheduler, settingsStore, playerService, ttsService);
+        DashboardVm = new DashboardViewModel(scheduler, duckingEngine, sessionService, settingsStore, ttsService, pushToTalkService, trayService, externalNotificationService, mediaTransportService, workoutTimer);
+        AnnouncementsVm = new AnnouncementsViewModel(scheduler, settingsStore, playerService, ttsService, audioRecorderService);
         AudioSettingsVm = new AudioSettingsViewModel(sessionService, duckingEngine, settingsStore, scheduler);
         HistoryVm = new HistoryViewModel(historyStore);
-        SettingsVm = new SettingsViewModel(settingsStore, scheduler, startupService, webControlService, ttsService, playerService, OnSettingsReloaded);
+        SettingsVm = new SettingsViewModel(settingsStore, scheduler, startupService, webControlService, ttsService, playerService, OnSettingsReloaded, branchSyncService, updateCheckerService);
         SettingsVm.ThemeChanged += mode => CurrentTheme = mode;
 
         _scheduler.ProfileAutoSwitched += (_, _) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
@@ -79,8 +103,59 @@ public sealed partial class MainViewModel : ObservableObject
             _ = _settingsStore.SaveAsync(_settings);
         });
 
+        _scheduler.ClassReminderTriggered += (_, cls) => _ = HandleClassReminderAsync(cls);
+        _workoutTimer.PhaseCueTriggered += (_, phase) => _ = HandleWorkoutCueAsync(phase);
+
         CurrentViewModel = DashboardVm;
         PageTitle = Loc["NavDashboard"];
+    }
+
+    private async Task HandleClassReminderAsync(ClassScheduleItem cls)
+    {
+        try
+        {
+            var studioPart = string.IsNullOrWhiteSpace(cls.Studio) ? "" : $"{cls.Studio} stüdyosunda ";
+            _trayService.ShowInfo($"Grup Dersi: {cls.ClassName}", $"{studioPart}{cls.RemindMinutesBefore} dakika sonra başlıyor.");
+
+            var audioPath = cls.CustomAudioPath;
+            if (string.IsNullOrWhiteSpace(audioPath) || !System.IO.File.Exists(audioPath))
+            {
+                var text = $"Sayın üyelerimiz, {cls.ClassName} dersimiz {studioPart}{cls.RemindMinutesBefore} dakika sonra başlayacaktır.";
+                var wav = System.IO.Path.Combine(GymAnnouncer.Infrastructure.Storage.AppPaths.AudioLibraryDirectory, $"class_{cls.Id:N}.wav");
+                audioPath = await _ttsService.SynthesizeToWavAsync(text, wav, _settings.TtsVoiceName, _settings.TtsRate);
+            }
+
+            await _duckingEngine.EnqueueAsync(new AnnouncementRequest
+            {
+                RuleName = $"Ders: {cls.ClassName}",
+                FilePath = audioPath,
+                Priority = 5
+            }, _settings.GetActiveProfile().AudioSettings);
+        }
+        catch { /* ignore */ }
+    }
+
+    private async Task HandleWorkoutCueAsync(WorkoutPhase phase)
+    {
+        try
+        {
+            string cueFile = phase switch
+            {
+                WorkoutPhase.Work => BuiltInJingles.EnsureJingleFile("gym_gong"),
+                WorkoutPhase.Rest => BuiltInJingles.EnsureJingleFile("soft_ping"),
+                WorkoutPhase.Finished => BuiltInJingles.EnsureJingleFile("airport_chime"),
+                _ => BuiltInJingles.EnsureJingleFile("alert_beep")
+            };
+
+            await _duckingEngine.EnqueueAsync(new AnnouncementRequest
+            {
+                RuleName = $"HIIT: {phase}",
+                FilePath = cueFile,
+                Priority = 8,
+                IsManual = true
+            }, _settings.GetActiveProfile().AudioSettings);
+        }
+        catch { /* ignore */ }
     }
 
     public AppSettings CurrentSettings => _settings;
@@ -99,6 +174,11 @@ public sealed partial class MainViewModel : ObservableObject
     {
         await _duckingEngine.RecoverOnStartupAsync();
         var loaded = await _settingsStore.LoadAsync();
+        if (loaded.BranchSync.Enabled && !string.IsNullOrWhiteSpace(loaded.BranchSync.ManifestSource))
+        {
+            if (await _branchSyncService.SyncAsync(loaded))
+                await _settingsStore.SaveAsync(loaded);
+        }
         ApplyLoadedSettings(loaded);
         _scheduler.Initialize(loaded);
         _scheduler.Start();
@@ -125,8 +205,39 @@ public sealed partial class MainViewModel : ObservableObject
         AnnouncementsVm.LoadSettings(settings);
         AudioSettingsVm.LoadSettings(settings);
         SettingsVm.LoadSettings(settings);
+        RefreshHelpPages();
+        OnPropertyChanged(nameof(HelpButtonLabel));
+        OnPropertyChanged(nameof(HelpCloseLabel));
         UpdatePageTitle();
     }
+
+    private void RefreshHelpPages()
+    {
+        var currentKey = SelectedHelpPage?.Page ?? CurrentPage;
+        HelpPages.Clear();
+        foreach (var p in AppHelpContent.GetAllPages(_settings.Language))
+            HelpPages.Add(p);
+        SelectedHelpPage = HelpPages.FirstOrDefault(p => p.Page == currentKey) ?? HelpPages.FirstOrDefault();
+    }
+
+    [RelayCommand]
+    private void OpenHelp()
+    {
+        HelpPages.Clear();
+        foreach (var p in AppHelpContent.GetAllPages(_settings.Language))
+            HelpPages.Add(p);
+        SelectedHelpPage = HelpPages.FirstOrDefault(p => p.Page == CurrentPage) ?? HelpPages.FirstOrDefault();
+        IsHelpVisible = true;
+    }
+
+    [RelayCommand]
+    private void SelectHelpPage(HelpPageContent? page)
+    {
+        if (page != null) SelectedHelpPage = page;
+    }
+
+    [RelayCommand]
+    private void CloseHelp() => IsHelpVisible = false;
 
     [RelayCommand]
     private void Navigate(NavPage page)

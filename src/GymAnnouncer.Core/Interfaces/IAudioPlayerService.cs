@@ -16,5 +16,8 @@ public interface IAudioPlayerService
         CancellationToken cancellationToken,
         bool autoTrimSilence = false,
         AudioEffectSettings? effects = null,
-        bool voiceClarity = false);
+        bool voiceClarity = false,
+        IReadOnlyList<string>? secondaryOutputDeviceIds = null,
+        string? ambientBedPath = null,
+        float ambientBedVolume01 = 0.15f);
 }

@@ -40,4 +40,24 @@ public static class AppPaths
             return dir;
         }
     }
+
+    public static string TtsCacheDirectory
+    {
+        get
+        {
+            var dir = Path.Combine(BaseDirectory, "tts-cache");
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+    }
+
+    public static string RecordingsDirectory
+    {
+        get
+        {
+            var dir = Path.Combine(BaseDirectory, "recordings");
+            Directory.CreateDirectory(dir);
+            return dir;
+        }
+    }
 }

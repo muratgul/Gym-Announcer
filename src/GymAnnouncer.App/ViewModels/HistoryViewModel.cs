@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using GymAnnouncer.App.Services;
 using GymAnnouncer.Core.Interfaces;
 using GymAnnouncer.Core.Models;
+using GymAnnouncer.Core.Services;
 
 namespace GymAnnouncer.App.ViewModels;
 
@@ -43,10 +44,16 @@ public sealed partial class HistoryViewModel : ObservableObject
     private IReadOnlyList<AnnouncementHistoryEntry> _lastEntries = Array.Empty<AnnouncementHistoryEntry>();
 
     public ObservableCollection<HistoryRowViewModel> Entries { get; } = new();
+    public ObservableCollection<RuleStatItem> TopRules { get; } = new();
+    public ObservableCollection<HourlyStatItem> HourlyDistribution { get; } = new();
     public LocalizationService Loc => LocalizationService.Instance;
 
     [ObservableProperty] private string _searchText = string.Empty;
     [ObservableProperty] private string _selectedStatusFilter = "All";
+    [ObservableProperty] private int _playedCount;
+    [ObservableProperty] private int _skippedCount;
+    [ObservableProperty] private int _errorCount;
+    [ObservableProperty] private double _totalAudioMinutes;
 
     public HistoryViewModel(IHistoryStore historyStore)
     {
@@ -73,6 +80,16 @@ public sealed partial class HistoryViewModel : ObservableObject
         {
             Entries.Add(new HistoryRowViewModel(item));
         }
+
+        var stats = AnalyticsCalculator.Compute(_lastEntries);
+        PlayedCount = stats.PlayedCount;
+        SkippedCount = stats.SkippedCount;
+        ErrorCount = stats.ErrorCount;
+        TotalAudioMinutes = stats.TotalAudioMinutes;
+        TopRules.Clear();
+        foreach (var r in stats.TopRules) TopRules.Add(r);
+        HourlyDistribution.Clear();
+        foreach (var h in stats.HourlyDistribution) HourlyDistribution.Add(h);
     }
 
     [RelayCommand]

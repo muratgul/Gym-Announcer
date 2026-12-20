@@ -46,12 +46,56 @@ public sealed class AudioLibraryItem
     public DateTimeOffset AddedAtUtc { get; set; } = DateTimeOffset.UtcNow;
 }
 
+public sealed class ClassScheduleItem
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+    public string ClassName { get; set; } = string.Empty;
+    public string Instructor { get; set; } = string.Empty;
+    public string Studio { get; set; } = string.Empty;
+    public List<DayOfWeek> DaysOfWeek { get; set; } = new()
+    {
+        DayOfWeek.Monday, DayOfWeek.Tuesday, DayOfWeek.Wednesday,
+        DayOfWeek.Thursday, DayOfWeek.Friday, DayOfWeek.Saturday, DayOfWeek.Sunday
+    };
+    public string StartTime { get; set; } = "18:00";
+    public int RemindMinutesBefore { get; set; } = 10;
+    public bool IsEnabled { get; set; } = true;
+    public string? CustomAudioPath { get; set; }
+}
+
+public sealed class NotificationConfig
+{
+    public string? TelegramBotToken { get; set; }
+    public string? TelegramChatId { get; set; }
+    public string? DiscordWebhookUrl { get; set; }
+    public bool NotifyOnSilenceAlert { get; set; } = true;
+    public bool NotifyOnMissingAudio { get; set; } = true;
+    public bool NotifyOnEmergency { get; set; } = true;
+}
+
+public sealed class BranchSyncConfig
+{
+    public bool Enabled { get; set; } = false;
+    public string ManifestSource { get; set; } = string.Empty;
+    public int SyncIntervalMinutes { get; set; } = 30;
+    public DateTimeOffset? LastSyncUtc { get; set; }
+}
+
+public sealed class WorkoutTimerConfig
+{
+    public int PrepareSeconds { get; set; } = 10;
+    public int WorkSeconds { get; set; } = 40;
+    public int RestSeconds { get; set; } = 20;
+    public int Rounds { get; set; } = 8;
+}
+
 public sealed class AppSettings
 {
     public int SchemaVersion { get; set; } = 1;
     public Guid ActiveProfileId { get; set; }
     public List<ProfileConfig> Profiles { get; set; } = new();
 
+    public string GymName { get; set; } = "GymAnnouncer";
     public string Language { get; set; } = "tr";
     public AppThemeMode Theme { get; set; } = AppThemeMode.System;
     public AppAccentColor AccentColor { get; set; } = AppAccentColor.Blue;
@@ -67,9 +111,16 @@ public sealed class AppSettings
     public bool WebControlEnabled { get; set; } = false;
     public int WebControlPort { get; set; } = 5080;
     public string? WebControlPin { get; set; }
+    public string? WebControlApiToken { get; set; }
     public int TtsRate { get; set; } = 0;
     public string? TtsVoiceName { get; set; }
     public List<TtsTemplateItem> TtsTemplates { get; set; } = new();
+    public List<ClassScheduleItem> ClassSchedules { get; set; } = new();
+    public NotificationConfig Notifications { get; set; } = new();
+    public BranchSyncConfig BranchSync { get; set; } = new();
+    public WorkoutTimerConfig WorkoutTimer { get; set; } = new();
+    public string? EmergencyAudioPath { get; set; }
+    public string? EmergencyTtsText { get; set; }
     public double? WindowWidth { get; set; }
     public double? WindowHeight { get; set; }
     public double? WindowLeft { get; set; }

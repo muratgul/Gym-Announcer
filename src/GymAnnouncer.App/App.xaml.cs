@@ -152,9 +152,15 @@ public partial class App : System.Windows.Application
         services.AddSingleton<AudioFileSelector>();
         services.AddSingleton<IAudioSessionService, AudioSessionService>();
         services.AddSingleton<IAudioPlayerService, AudioPlayerService>();
+        services.AddSingleton<IMediaTransportService, MediaTransportService>();
+        services.AddSingleton<IAudioRecorderService, AudioRecorderService>();
         services.AddSingleton<ITtsService, TtsService>();
         services.AddSingleton<PushToTalkService>();
+        services.AddSingleton<WorkoutTimerService>();
         services.AddSingleton<LocalWebControlService>();
+        services.AddSingleton<IExternalNotificationService, ExternalNotificationService>();
+        services.AddSingleton<BranchSyncService>();
+        services.AddSingleton<UpdateCheckerService>();
         services.AddSingleton<ISettingsStore, JsonSettingsStore>();
         services.AddSingleton<IDuckingRecoveryStore, DuckingRecoveryStore>();
         services.AddSingleton<IHistoryStore, JsonHistoryStore>();

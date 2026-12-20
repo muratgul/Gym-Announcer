@@ -66,33 +66,46 @@ public sealed partial class AnnouncementsViewModel : ObservableObject
     private readonly ISettingsStore _settingsStore;
     private readonly IAudioPlayerService _playerService;
     private readonly ITtsService _ttsService;
+    private readonly IAudioRecorderService? _recorderService;
     private AppSettings _settings = new();
 
     public ObservableCollection<RuleCardItemViewModel> Rules { get; } = new();
     public ObservableCollection<WeeklyScheduleDayViewModel> WeeklyScheduleDays { get; } = new();
     public ObservableCollection<string> AudioHealthIssues { get; } = new();
+    public ObservableCollection<ClassScheduleItem> ClassSchedules { get; } = new();
     public LocalizationService Loc => LocalizationService.Instance;
 
     [ObservableProperty] private RuleEditorViewModel? _activeEditor;
     [ObservableProperty] private bool _isEmpty;
     [ObservableProperty] private bool _isWeeklyScheduleVisible;
     [ObservableProperty] private bool _hasHealthIssues;
+    [ObservableProperty] private bool _isRecording;
+    [ObservableProperty] private string _recordingStatus = string.Empty;
+    [ObservableProperty] private string _newClassName = string.Empty;
+    [ObservableProperty] private string _newClassStudio = string.Empty;
+    [ObservableProperty] private string _newClassTime = "18:00";
+    [ObservableProperty] private int _newClassRemindMin = 10;
 
     public AnnouncementsViewModel(
         AnnouncementSchedulerService scheduler,
         ISettingsStore settingsStore,
         IAudioPlayerService playerService,
-        ITtsService ttsService)
+        ITtsService ttsService,
+        IAudioRecorderService? recorderService = null)
     {
         _scheduler = scheduler;
         _settingsStore = settingsStore;
         _playerService = playerService;
         _ttsService = ttsService;
+        _recorderService = recorderService;
     }
 
     public void LoadSettings(AppSettings settings)
     {
         _settings = settings;
+        ClassSchedules.Clear();
+        foreach (var cls in settings.ClassSchedules)
+            ClassSchedules.Add(cls);
         RefreshList();
     }
 
@@ -359,5 +372,105 @@ public sealed partial class AnnouncementsViewModel : ObservableObject
     {
         _scheduler.UpdateSettings(_settings);
         await _settingsStore.SaveAsync(_settings);
+    }
+
+    [RelayCommand]
+    private async Task ToggleRecordingAsync()
+    {
+        if (_recorderService == null) return;
+        if (IsRecording)
+        {
+            IsRecording = false;
+            var path = await _recorderService.StopRecordingAsync();
+            RecordingStatus = $"Kaydedildi: {Path.GetFileName(path)}";
+            if (!string.IsNullOrWhiteSpace(path) && File.Exists(path))
+            {
+                if (ActiveEditor != null)
+                {
+                    ActiveEditor.AudioPaths.Add(new AudioPathItem(path, Path.GetFileName(path)));
+                }
+                else
+                {
+                    var rule = new AnnouncementRule
+                    {
+                        Name = $"Ses Kaydı {DateTime.Now:HH:mm}",
+                        SourceType = AudioSourceType.SingleFile,
+                        AudioPaths = new List<string> { path },
+                        ScheduleType = ScheduleType.Interval,
+                        IntervalMinutes = 30
+                    };
+                    _settings.GetActiveProfile().Rules.Add(rule);
+                    await SaveAndSyncAsync();
+                    RefreshList();
+                }
+            }
+        }
+        else
+        {
+            var path = Path.Combine(AppPaths.RecordingsDirectory, $"rec_{DateTime.Now:yyyyMMdd_HHmmss}.wav");
+            _recorderService.StartRecording(path);
+            IsRecording = true;
+            RecordingStatus = "Kayıt yapılıyor... Durdurmak için tekrar tıklayın.";
+        }
+    }
+
+    [RelayCommand]
+    private async Task AddClassScheduleAsync()
+    {
+        if (string.IsNullOrWhiteSpace(NewClassName) || !TimeOnly.TryParse(NewClassTime, out var start))
+        {
+            RecordingStatus = "Ders adı ve geçerli saat (ör. 20:30) girin.";
+            return;
+        }
+        var remindMin = Math.Clamp(NewClassRemindMin, 1, 60);
+        var item = new ClassScheduleItem
+        {
+            ClassName = NewClassName.Trim(),
+            Studio = NewClassStudio.Trim(),
+            StartTime = start.ToString("HH:mm"),
+            RemindMinutesBefore = remindMin,
+            IsEnabled = true
+        };
+        _settings.ClassSchedules.Add(item);
+        ClassSchedules.Add(item);
+        NewClassName = string.Empty;
+        NewClassStudio = string.Empty;
+        await SaveAndSyncAsync();
+        var remindAt = start.AddMinutes(-remindMin);
+        RecordingStatus = $"Ders eklendi: {item.ClassName} (Hatırlatma saati: {remindAt:HH:mm})";
+    }
+
+    [RelayCommand]
+    private void PlayClassReminderNow(ClassScheduleItem? item)
+    {
+        if (item == null) return;
+        _scheduler.TriggerClassReminderNow(item);
+    }
+
+    [RelayCommand]
+    private async Task DeleteClassScheduleAsync(ClassScheduleItem? item)
+    {
+        if (item == null) return;
+        _settings.ClassSchedules.RemoveAll(c => c.Id == item.Id);
+        ClassSchedules.Remove(item);
+        await SaveAndSyncAsync();
+    }
+
+    [RelayCommand]
+    private async Task ImportIcsClassSchedulesAsync()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "iCalendar Files|*.ics|All Files|*.*"
+        };
+        if (dlg.ShowDialog() != true) return;
+        var content = await File.ReadAllTextAsync(dlg.FileName);
+        var parsed = IcsCalendarParser.Parse(content);
+        foreach (var cls in parsed.ClassSchedules)
+        {
+            _settings.ClassSchedules.Add(cls);
+            ClassSchedules.Add(cls);
+        }
+        await SaveAndSyncAsync();
     }
 }

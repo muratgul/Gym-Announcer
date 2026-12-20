@@ -17,6 +17,7 @@ public sealed class AnnouncementSchedulerService : IDisposable
     private AppSettings _settings = new();
     private readonly ConcurrentDictionary<Guid, DateTimeOffset> _nextRuns = new();
     private readonly ConcurrentDictionary<Guid, DateTimeOffset> _lastAnnouncements = new();
+    private readonly ConcurrentDictionary<(Guid ClassId, DateOnly Date), byte> _firedClassReminders = new();
     private readonly Random _random = new();
 
     private CancellationTokenSource? _cts;
@@ -30,6 +31,7 @@ public sealed class AnnouncementSchedulerService : IDisposable
 
     public event EventHandler? ScheduleUpdated;
     public event EventHandler<Guid>? ProfileAutoSwitched;
+    public event EventHandler<ClassScheduleItem>? ClassReminderTriggered;
 
     public AnnouncementSchedulerService(
         DuckingEngine duckingEngine,
@@ -151,6 +153,8 @@ public sealed class AnnouncementSchedulerService : IDisposable
             VolumeOverride = rule.VolumeOverride,
             DuckLevelOverride = rule.DuckLevelOverride,
             EffectOverride = rule.EffectOverride,
+            OutputDeviceOverride = rule.OutputDeviceOverride,
+            PauseMediaOverride = rule.PauseMediaOverride,
             SecondaryFilePath = rule.SecondaryAudioPath,
             IsManual = true
         };
@@ -257,6 +261,8 @@ public sealed class AnnouncementSchedulerService : IDisposable
                 {
                     await EvaluateDueRulesAsync(nowLocal);
                 }
+
+                EvaluateClassSchedules(nowLocal);
             }
             catch (OperationCanceledException)
             {
@@ -438,11 +444,57 @@ public sealed class AnnouncementSchedulerService : IDisposable
             VolumeOverride = rule.VolumeOverride,
             DuckLevelOverride = rule.DuckLevelOverride,
             EffectOverride = rule.EffectOverride,
+            OutputDeviceOverride = rule.OutputDeviceOverride,
+            PauseMediaOverride = rule.PauseMediaOverride,
             SecondaryFilePath = rule.SecondaryAudioPath,
             IsManual = false
         };
 
         return _duckingEngine.EnqueueAsync(req, audioSettings);
+    }
+
+    private void EvaluateClassSchedules(DateTimeOffset nowLocal)
+    {
+        if (IsPaused) return;
+        List<ClassScheduleItem> due = new();
+        var localDt = nowLocal.LocalDateTime;
+        var today = DateOnly.FromDateTime(localDt);
+        var nowTime = TimeOnly.FromDateTime(localDt);
+
+        lock (_lock)
+        {
+            if (_settings.ClassSchedules.Count == 0) return;
+            var opHours = _settings.GetActiveProfile().OperatingHours;
+            if (opHours.HolidayDates.Contains(today.ToString("yyyy-MM-dd")))
+                return;
+
+            foreach (var cls in _settings.ClassSchedules)
+            {
+                if (!cls.IsEnabled || cls.DaysOfWeek.Count > 0 && !cls.DaysOfWeek.Contains(localDt.DayOfWeek))
+                    continue;
+
+                if (!TimeOnly.TryParse(cls.StartTime, out var startTime))
+                    continue;
+
+                var remindTime = startTime.AddMinutes(-Math.Max(0, cls.RemindMinutesBefore));
+                var diffSec = (nowTime - remindTime).TotalSeconds;
+                if (diffSec >= 0 && diffSec < 59)
+                {
+                    if (_firedClassReminders.TryAdd((cls.Id, today), 1))
+                        due.Add(cls);
+                }
+            }
+        }
+
+        foreach (var cls in due)
+        {
+            ClassReminderTriggered?.Invoke(this, cls);
+        }
+    }
+
+    public void TriggerClassReminderNow(ClassScheduleItem cls)
+    {
+        ClassReminderTriggered?.Invoke(this, cls);
     }
 
     private void RecalculateAllSchedulesLocked(DateTimeOffset nowLocal)

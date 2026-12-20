@@ -33,6 +33,24 @@ public sealed partial class AudioSessionItemViewModel : ObservableObject
     partial void OnIsExcludedChanged(bool value) => _onExcludeChanged(ProcessName, value);
 }
 
+public sealed partial class AudioZoneDeviceItemViewModel : ObservableObject
+{
+    private readonly Action _onChanged;
+    public string DeviceId { get; }
+    public string Name { get; }
+    [ObservableProperty] private bool _isSelected;
+
+    public AudioZoneDeviceItemViewModel(string deviceId, string name, bool isSelected, Action onChanged)
+    {
+        DeviceId = deviceId;
+        Name = name;
+        _isSelected = isSelected;
+        _onChanged = onChanged;
+    }
+
+    partial void OnIsSelectedChanged(bool value) => _onChanged();
+}
+
 public sealed partial class AudioSettingsViewModel : ObservableObject
 {
     private readonly IAudioSessionService _sessionService;
@@ -43,6 +61,8 @@ public sealed partial class AudioSettingsViewModel : ObservableObject
     private bool _loading;
 
     public ObservableCollection<AudioDeviceInfo> OutputDevices { get; } = new();
+    public ObservableCollection<AudioZoneDeviceItemViewModel> SecondaryZones { get; } = new();
+    public ObservableCollection<VolumeCurvePoint> VolumeCurve { get; } = new();
     public ObservableCollection<AudioSessionItemViewModel> ActiveSessions { get; } = new();
     public LocalizationService Loc => LocalizationService.Instance;
 
@@ -72,6 +92,13 @@ public sealed partial class AudioSettingsViewModel : ObservableObject
     [ObservableProperty] private int _echoDelayMs = 280;
     [ObservableProperty] private int _echoFeedbackPercent = 35;
     [ObservableProperty] private string _testStatusMessage = string.Empty;
+    [ObservableProperty] private bool _pauseMediaInsteadOfDuck;
+    [ObservableProperty] private string _ttsAmbientBedPath = string.Empty;
+    [ObservableProperty] private int _ttsAmbientBedVolumePercent = 15;
+    [ObservableProperty] private string _newCurveStart = "17:00";
+    [ObservableProperty] private string _newCurveEnd = "21:00";
+    [ObservableProperty] private int _newCurveAnnVol = 95;
+    [ObservableProperty] private int _newCurveDuckVol = 15;
 
     public bool HasEffectSelected => EffectType != AudioEffectType.None;
     public bool IsEchoSelected => EffectType == AudioEffectType.Echo;
@@ -117,6 +144,11 @@ public sealed partial class AudioSettingsViewModel : ObservableObject
         EffectMixPercent = Math.Clamp(a.Effects.MixPercent, 0, 100);
         EchoDelayMs = Math.Clamp(a.Effects.EchoDelayMs, 50, 1500);
         EchoFeedbackPercent = Math.Clamp(a.Effects.EchoFeedbackPercent, 5, 80);
+        PauseMediaInsteadOfDuck = a.PauseMediaInsteadOfDuck;
+        TtsAmbientBedPath = a.TtsAmbientBedPath ?? string.Empty;
+        TtsAmbientBedVolumePercent = Math.Clamp(a.TtsAmbientBedVolumePercent, 0, 50);
+        VolumeCurve.Clear();
+        foreach (var vc in a.VolumeCurve) VolumeCurve.Add(vc);
         _loading = false;
 
         RefreshDevices();
@@ -126,7 +158,7 @@ public sealed partial class AudioSettingsViewModel : ObservableObject
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (_loading || e.PropertyName == nameof(TestStatusMessage)) return;
+        if (_loading || e.PropertyName is nameof(TestStatusMessage) or nameof(NewCurveStart) or nameof(NewCurveEnd) or nameof(NewCurveAnnVol) or nameof(NewCurveDuckVol)) return;
         _ = SaveAudioSettingsAsync();
     }
 
@@ -156,6 +188,11 @@ public sealed partial class AudioSettingsViewModel : ObservableObject
         a.Effects.MixPercent = Math.Clamp(EffectMixPercent, 0, 100);
         a.Effects.EchoDelayMs = Math.Clamp(EchoDelayMs, 50, 1500);
         a.Effects.EchoFeedbackPercent = Math.Clamp(EchoFeedbackPercent, 5, 80);
+        a.PauseMediaInsteadOfDuck = PauseMediaInsteadOfDuck;
+        a.TtsAmbientBedPath = string.IsNullOrWhiteSpace(TtsAmbientBedPath) ? null : TtsAmbientBedPath;
+        a.TtsAmbientBedVolumePercent = Math.Clamp(TtsAmbientBedVolumePercent, 0, 50);
+        a.SecondaryOutputDeviceIds = SecondaryZones.Where(z => z.IsSelected).Select(z => z.DeviceId).ToList();
+        a.VolumeCurve = VolumeCurve.ToList();
 
         _scheduler.UpdateSettings(_settings);
         await _settingsStore.SaveAsync(_settings);
@@ -165,12 +202,55 @@ public sealed partial class AudioSettingsViewModel : ObservableObject
     public void RefreshDevices()
     {
         OutputDevices.Clear();
+        SecondaryZones.Clear();
+        var activeZones = _settings.GetActiveProfile().AudioSettings.SecondaryOutputDeviceIds;
         OutputDevices.Add(new AudioDeviceInfo { Id = string.Empty, Name = "Windows Varsayılanı", IsDefault = true });
         foreach (var d in _sessionService.GetOutputDevices())
         {
             OutputDevices.Add(d);
+            SecondaryZones.Add(new AudioZoneDeviceItemViewModel(
+                d.Id,
+                d.Name,
+                activeZones.Contains(d.Id, StringComparer.OrdinalIgnoreCase),
+                () => { if (!_loading) _ = SaveAudioSettingsAsync(); }));
         }
         if (SelectedDeviceId == null) SelectedDeviceId = string.Empty;
+    }
+
+    [RelayCommand]
+    private void BrowseAmbientBed()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "Audio Files|*.mp3;*.wav;*.m4a;*.ogg|All Files|*.*"
+        };
+        if (dlg.ShowDialog() == true)
+            TtsAmbientBedPath = dlg.FileName;
+    }
+
+    [RelayCommand]
+    private void ClearAmbientBed() => TtsAmbientBedPath = string.Empty;
+
+    [RelayCommand]
+    private async Task AddVolumeCurvePointAsync()
+    {
+        if (!TimeOnly.TryParse(NewCurveStart, out _) || !TimeOnly.TryParse(NewCurveEnd, out _)) return;
+        VolumeCurve.Add(new VolumeCurvePoint
+        {
+            StartTime = NewCurveStart.Trim(),
+            EndTime = NewCurveEnd.Trim(),
+            AnnouncementVolumePercent = Math.Clamp(NewCurveAnnVol, 0, 100),
+            DuckLevelPercent = Math.Clamp(NewCurveDuckVol, 0, 100)
+        });
+        await SaveAudioSettingsAsync();
+    }
+
+    [RelayCommand]
+    private async Task DeleteVolumeCurvePointAsync(VolumeCurvePoint? point)
+    {
+        if (point == null) return;
+        VolumeCurve.Remove(point);
+        await SaveAudioSettingsAsync();
     }
 
     [RelayCommand]

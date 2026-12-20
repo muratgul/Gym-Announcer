@@ -23,6 +23,8 @@ public sealed partial class SettingsViewModel : ObservableObject
     private readonly ITtsService _ttsService;
     private readonly IAudioPlayerService _audioPlayer;
     private readonly Action<AppSettings> _onSettingsReloaded;
+    private readonly BranchSyncService? _branchSyncService;
+    private readonly UpdateCheckerService? _updateCheckerService;
     private AppSettings _settings = new();
     private bool _loading;
 
@@ -79,6 +81,20 @@ public sealed partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _newPinInput = string.Empty;
     [ObservableProperty] private string _statusMessage = string.Empty;
 
+    [ObservableProperty] private string _gymName = "GymAnnouncer";
+    [ObservableProperty] private string _webControlApiToken = string.Empty;
+    [ObservableProperty] private string _telegramBotToken = string.Empty;
+    [ObservableProperty] private string _telegramChatId = string.Empty;
+    [ObservableProperty] private string _discordWebhookUrl = string.Empty;
+    [ObservableProperty] private bool _notifyOnSilenceAlert = true;
+    [ObservableProperty] private bool _notifyOnEmergency = true;
+    [ObservableProperty] private bool _branchSyncEnabled;
+    [ObservableProperty] private string _branchSyncSource = string.Empty;
+    [ObservableProperty] private string _emergencyAudioPath = string.Empty;
+    [ObservableProperty] private string _emergencyTtsText = string.Empty;
+    [ObservableProperty] private string _updateStatusText = string.Empty;
+    [ObservableProperty] private string _updateReleaseUrl = string.Empty;
+
     public SettingsViewModel(
         ISettingsStore settingsStore,
         AnnouncementSchedulerService scheduler,
@@ -86,7 +102,9 @@ public sealed partial class SettingsViewModel : ObservableObject
         LocalWebControlService webControlService,
         ITtsService ttsService,
         IAudioPlayerService audioPlayer,
-        Action<AppSettings> onSettingsReloaded)
+        Action<AppSettings> onSettingsReloaded,
+        BranchSyncService? branchSyncService = null,
+        UpdateCheckerService? updateCheckerService = null)
     {
         _settingsStore = settingsStore;
         _scheduler = scheduler;
@@ -95,7 +113,13 @@ public sealed partial class SettingsViewModel : ObservableObject
         _ttsService = ttsService;
         _audioPlayer = audioPlayer;
         _onSettingsReloaded = onSettingsReloaded;
+        _branchSyncService = branchSyncService;
+        _updateCheckerService = updateCheckerService;
         AvailableTtsVoices = _ttsService.GetInstalledVoices();
+        var v = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version;
+        _updateStatusText = v != null
+            ? $"Mevcut Sürüm: v{v.Major}.{v.Minor}.{Math.Max(0, v.Build)}"
+            : "Mevcut Sürüm: v1.0.5";
     }
 
     public void LoadSettings(AppSettings settings)
@@ -132,12 +156,24 @@ public sealed partial class SettingsViewModel : ObservableObject
         WebControlEnabled = settings.WebControlEnabled;
         WebControlPort = settings.WebControlPort > 0 ? settings.WebControlPort : 5080;
         WebControlPin = settings.WebControlPin ?? string.Empty;
+        WebControlApiToken = settings.WebControlApiToken ?? string.Empty;
         WebControlUrl = _webControlService.IsListening ? _webControlService.ActiveUrl : string.Empty;
         UpdateQrCode(WebControlUrl);
         TtsRate = Math.Clamp(settings.TtsRate, -5, 5);
         TtsVoiceName = string.IsNullOrWhiteSpace(settings.TtsVoiceName)
             ? AvailableTtsVoices.FirstOrDefault()
             : settings.TtsVoiceName;
+
+        GymName = string.IsNullOrWhiteSpace(settings.GymName) ? "GymAnnouncer" : settings.GymName;
+        TelegramBotToken = settings.Notifications.TelegramBotToken ?? string.Empty;
+        TelegramChatId = settings.Notifications.TelegramChatId ?? string.Empty;
+        DiscordWebhookUrl = settings.Notifications.DiscordWebhookUrl ?? string.Empty;
+        NotifyOnSilenceAlert = settings.Notifications.NotifyOnSilenceAlert;
+        NotifyOnEmergency = settings.Notifications.NotifyOnEmergency;
+        BranchSyncEnabled = settings.BranchSync.Enabled;
+        BranchSyncSource = settings.BranchSync.ManifestSource;
+        EmergencyAudioPath = settings.EmergencyAudioPath ?? string.Empty;
+        EmergencyTtsText = settings.EmergencyTtsText ?? string.Empty;
 
         MissedPolicy = settings.MissedPolicy;
         Theme = settings.Theme;
@@ -154,7 +190,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     protected override void OnPropertyChanged(System.ComponentModel.PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
-        if (_loading || e.PropertyName is nameof(NewProfileName) or nameof(NewPinInput) or nameof(StatusMessage) or nameof(HasPin) or nameof(NewHolidayDate) or nameof(NewHolidayDatePicker) or nameof(OpenHour) or nameof(OpenMinute) or nameof(CloseHour) or nameof(CloseMinute) or nameof(WebControlUrl) or nameof(WebControlQrImage))
+        if (_loading || e.PropertyName is nameof(NewProfileName) or nameof(NewPinInput) or nameof(StatusMessage) or nameof(HasPin) or nameof(NewHolidayDate) or nameof(NewHolidayDatePicker) or nameof(OpenHour) or nameof(OpenMinute) or nameof(CloseHour) or nameof(CloseMinute) or nameof(WebControlUrl) or nameof(WebControlQrImage) or nameof(UpdateStatusText) or nameof(UpdateReleaseUrl))
             return;
         _ = SaveAllAsync();
     }
@@ -263,6 +299,17 @@ public sealed partial class SettingsViewModel : ObservableObject
         _settings.WebControlEnabled = WebControlEnabled;
         _settings.WebControlPort = WebControlPort > 0 ? WebControlPort : 5080;
         _settings.WebControlPin = string.IsNullOrWhiteSpace(WebControlPin) ? null : WebControlPin.Trim();
+        _settings.WebControlApiToken = string.IsNullOrWhiteSpace(WebControlApiToken) ? null : WebControlApiToken.Trim();
+        _settings.GymName = string.IsNullOrWhiteSpace(GymName) ? "GymAnnouncer" : GymName.Trim();
+        _settings.Notifications.TelegramBotToken = string.IsNullOrWhiteSpace(TelegramBotToken) ? null : TelegramBotToken.Trim();
+        _settings.Notifications.TelegramChatId = string.IsNullOrWhiteSpace(TelegramChatId) ? null : TelegramChatId.Trim();
+        _settings.Notifications.DiscordWebhookUrl = string.IsNullOrWhiteSpace(DiscordWebhookUrl) ? null : DiscordWebhookUrl.Trim();
+        _settings.Notifications.NotifyOnSilenceAlert = NotifyOnSilenceAlert;
+        _settings.Notifications.NotifyOnEmergency = NotifyOnEmergency;
+        _settings.BranchSync.Enabled = BranchSyncEnabled;
+        _settings.BranchSync.ManifestSource = BranchSyncSource.Trim();
+        _settings.EmergencyAudioPath = string.IsNullOrWhiteSpace(EmergencyAudioPath) ? null : EmergencyAudioPath.Trim();
+        _settings.EmergencyTtsText = string.IsNullOrWhiteSpace(EmergencyTtsText) ? null : EmergencyTtsText.Trim();
         _settings.TtsRate = Math.Clamp(TtsRate, -5, 5);
         _settings.TtsVoiceName = TtsVoiceName;
 
@@ -443,6 +490,81 @@ public sealed partial class SettingsViewModel : ObservableObject
             var imported = await _settingsStore.ImportBackupAsync(dlg.FileName, AppPaths.AudioLibraryDirectory);
             _onSettingsReloaded(imported);
             StatusMessage = "Yedek başarıyla geri yüklendi.";
+        }
+    }
+
+    [RelayCommand]
+    private async Task ImportIcsHolidaysAsync()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "iCalendar Files|*.ics|All Files|*.*"
+        };
+        if (dlg.ShowDialog() != true) return;
+        var content = await File.ReadAllTextAsync(dlg.FileName);
+        var parsed = IcsCalendarParser.Parse(content);
+        var profile = _settings.GetActiveProfile();
+        int added = 0;
+        foreach (var d in parsed.HolidayDates)
+        {
+            if (!profile.OperatingHours.HolidayDates.Contains(d))
+            {
+                profile.OperatingHours.HolidayDates.Add(d);
+                HolidayDates.Add(d);
+                added++;
+            }
+        }
+        await _settingsStore.SaveAsync(_settings);
+        StatusMessage = $"{added} tatil günü .ics dosyasından içe aktarıldı.";
+    }
+
+    [RelayCommand]
+    private async Task SyncBranchNowAsync()
+    {
+        if (_branchSyncService == null) return;
+        bool ok = await _branchSyncService.SyncAsync(_settings);
+        if (ok)
+        {
+            await _settingsStore.SaveAsync(_settings);
+            _onSettingsReloaded(_settings);
+            StatusMessage = "Şube senkronizasyonu tamamlandı.";
+        }
+        else
+        {
+            StatusMessage = "Şube senkronizasyonu başarısız.";
+        }
+    }
+
+    [RelayCommand]
+    private void BrowseEmergencyAudio()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "Audio Files|*.mp3;*.wav;*.m4a;*.ogg|All Files|*.*"
+        };
+        if (dlg.ShowDialog() == true)
+            EmergencyAudioPath = dlg.FileName;
+    }
+
+    [RelayCommand]
+    private async Task CheckForUpdatesAsync()
+    {
+        if (_updateCheckerService == null) return;
+        UpdateStatusText = "Kontrol ediliyor...";
+        var res = await _updateCheckerService.CheckForUpdatesAsync();
+        if (!string.IsNullOrEmpty(res.ErrorMessage))
+        {
+            UpdateStatusText = $"Mevcut: v{res.CurrentVersion} (Kontrol hatası: {res.ErrorMessage})";
+        }
+        else if (res.UpdateAvailable)
+        {
+            UpdateStatusText = $"Yeni sürüm mevcut: v{res.LatestVersion} (Mevcut: v{res.CurrentVersion})";
+            UpdateReleaseUrl = res.ReleaseUrl;
+        }
+        else
+        {
+            UpdateStatusText = $"Güncel: v{res.CurrentVersion}";
+            UpdateReleaseUrl = string.Empty;
         }
     }
 }

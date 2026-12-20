@@ -89,7 +89,7 @@ public class DuckingEngineTests
         public bool FileExists(string filePath) => ExistingFiles.Contains(filePath);
         public Task<double> GetDurationSecondsAsync(string filePath, CancellationToken cancellationToken = default) => Task.FromResult(2.0);
 
-        public Task PlayAsync(string filePath, float volume01, string? outputDeviceId, bool normalize, IProgress<double>? progress, CancellationToken cancellationToken, bool autoTrimSilence = false, AudioEffectSettings? effects = null, bool voiceClarity = false)
+        public Task PlayAsync(string filePath, float volume01, string? outputDeviceId, bool normalize, IProgress<double>? progress, CancellationToken cancellationToken, bool autoTrimSilence = false, AudioEffectSettings? effects = null, bool voiceClarity = false, IReadOnlyList<string>? secondaryOutputDeviceIds = null, string? ambientBedPath = null, float ambientBedVolume01 = 0.15f)
         {
             if (ThrowOnPlay) throw new InvalidOperationException("Playback error");
             PlayedFiles.Add(filePath);

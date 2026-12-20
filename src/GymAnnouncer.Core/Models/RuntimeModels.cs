@@ -63,6 +63,11 @@ public sealed class AnnouncementRequest
     public int? VolumeOverride { get; init; }
     public int? DuckLevelOverride { get; init; }
     public AudioEffectType? EffectOverride { get; init; }
+    public string? OutputDeviceOverride { get; init; }
+    public bool? PauseMediaOverride { get; init; }
+    public string? AmbientBedPath { get; init; }
+    public int AmbientBedVolumePercent { get; init; } = 15;
+    public bool IsEmergency { get; init; }
     public string? SecondaryFilePath { get; init; }
     public bool IsManual { get; init; }
 }
@@ -88,4 +93,6 @@ public sealed class EngineStatusSnapshot
     public int QueueCount { get; init; }
     public string? NextRuleName { get; init; }
     public DateTimeOffset? NextTriggerLocalTime { get; init; }
+    public bool IsEmergencyActive { get; init; }
+    public string? CurrentMediaTitle { get; init; }
 }

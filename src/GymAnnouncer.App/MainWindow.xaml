@@ -53,8 +53,12 @@
                     <Border Width="32" Height="32" CornerRadius="8" Background="{DynamicResource IosBlueBrush}" Margin="0,0,10,0">
                         <TextBlock Text="🔊" FontSize="16" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
-                    <TextBlock Text="GymAnnouncer" FontSize="17" FontWeight="Bold"
-                               Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="GymAnnouncer" FontSize="17" FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding AppVersion}" FontSize="11"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
                 </StackPanel>
 
                 <!-- Quick Theme Switcher at Sidebar Bottom -->
@@ -144,6 +148,10 @@
             </StackPanel>
 
             <DockPanel Grid.Row="1" Margin="0,0,8,16">
+                <Button DockPanel.Dock="Right" Content="{Binding HelpButtonLabel}"
+                        Command="{Binding OpenHelpCommand}"
+                        Style="{StaticResource iOSSecondaryButton}" Padding="12,6" FontSize="12.5"
+                        Margin="8,0,0,0" VerticalAlignment="Center" />
                 <Border DockPanel.Dock="Right"
                         Visibility="{Binding DashboardVm.IsPlayingNow, Converter={StaticResource BoolToVis}}"
                         Background="{DynamicResource CardBackgroundBrush}"
@@ -185,6 +193,83 @@
                                 Style="{StaticResource iOSPrimaryButton}" Margin="6,0,0,0" />
                     </UniformGrid>
                 </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Comprehensive Help Modal Overlay -->
+        <Grid Grid.ColumnSpan="2" Background="{DynamicResource SheetBackdropBrush}"
+              Visibility="{Binding IsHelpVisible, Converter={StaticResource BoolToVis}}">
+            <Border Background="{DynamicResource CardBackgroundBrush}" CornerRadius="18"
+                    Padding="24" MaxWidth="760" MaxHeight="600" Margin="32"
+                    VerticalAlignment="Center" HorizontalAlignment="Center"
+                    BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="1">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Header -->
+                    <DockPanel Grid.Row="0" Margin="0,0,0,12">
+                        <Button DockPanel.Dock="Right" Content="✕" Command="{Binding CloseHelpCommand}"
+                                Style="{StaticResource iOSSecondaryButton}" Padding="10,5" FontWeight="Bold" />
+                        <StackPanel>
+                            <TextBlock Text="{Binding SelectedHelpPage.HeaderTitle}" FontSize="19" FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" />
+                            <TextBlock Text="{Binding SelectedHelpPage.Summary}" Style="{StaticResource iOSCaptionText}"
+                                       TextWrapping="Wrap" Margin="0,4,12,0" />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <!-- Page Tabs -->
+                    <ItemsControl Grid.Row="1" ItemsSource="{Binding HelpPages}" Margin="0,0,0,14">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Content="{Binding TabLabel}"
+                                        Command="{Binding DataContext.SelectHelpPageCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding}"
+                                        Style="{StaticResource iOSSecondaryButton}"
+                                        Padding="10,6" Margin="0,0,6,6" FontSize="12.5" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- Help Items -->
+                    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
+                        <ItemsControl ItemsSource="{Binding SelectedHelpPage.Items}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="12"
+                                            Padding="14,12" Margin="0,0,0,10">
+                                        <DockPanel>
+                                            <TextBlock Text="{Binding Icon}" FontSize="20" DockPanel.Dock="Left"
+                                                       Margin="0,0,12,0" VerticalAlignment="Top" />
+                                            <StackPanel>
+                                                <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="Bold"
+                                                           Foreground="{DynamicResource IosBlueBrush}" Margin="0,0,0,4" />
+                                                <TextBlock Text="{Binding Description}" Style="{StaticResource iOSBodyText}"
+                                                           TextWrapping="Wrap" LineHeight="20" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <!-- Footer -->
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                        <Button Content="{Binding HelpCloseLabel}" Command="{Binding CloseHelpCommand}"
+                                Style="{StaticResource iOSPrimaryButton}" Padding="20,8" />
+                    </StackPanel>
+                </Grid>
             </Border>
         </Grid>
     </Grid>
