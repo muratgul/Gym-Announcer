@@ -8,15 +8,15 @@
 
 | Ana Sayfa / Dashboard | Anons Kuralları / Announcements |
 |---|---|
-| ![Ana Sayfa](docs/screenshots/01-dashboard.png) | ![Anons Kuralları](docs/screenshots/02-announcements.png) |
+| ![Ana Sayfa](docs/screenshots/01-dashboard.png?v=1.0.6) | ![Anons Kuralları](docs/screenshots/02-announcements.png?v=1.0.6) |
 
 | Ses Ayarları / Audio Settings | Geçmiş / History |
 |---|---|
-| ![Ses Ayarları](docs/screenshots/03-audio-settings.png) | ![Geçmiş](docs/screenshots/04-history.png) |
+| ![Ses Ayarları](docs/screenshots/03-audio-settings.png?v=1.0.6) | ![Geçmiş](docs/screenshots/04-history.png?v=1.0.6) |
 
 | Genel Ayarlar / Settings |
 |---|
-| ![Genel Ayarlar](docs/screenshots/05-settings.png) |
+| ![Genel Ayarlar](docs/screenshots/05-settings.png?v=1.0.6) |
 
 ---
 
