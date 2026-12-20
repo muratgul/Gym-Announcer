@@ -6,11 +6,13 @@ using GymAnnouncer.App.Services;
 using GymAnnouncer.Core.Interfaces;
 using GymAnnouncer.Core.Models;
 using GymAnnouncer.Core.Services;
+using GymAnnouncer.Infrastructure.Audio;
 using GymAnnouncer.Infrastructure.Storage;
 
 namespace GymAnnouncer.App.ViewModels;
 
 public sealed record AudioPathItem(string FullPath, string DisplayName);
+public sealed record EffectOverrideOption(AudioEffectType? Value, string Label);
 
 public sealed partial class RuleEditorViewModel : ObservableObject
 {
@@ -76,11 +78,29 @@ public sealed partial class RuleEditorViewModel : ObservableObject
     [ObservableProperty] private int _priority;
     [ObservableProperty] private string _volumeOverrideText = string.Empty;
     [ObservableProperty] private string _duckOverrideText = string.Empty;
+    [ObservableProperty] private AudioEffectType? _effectOverride;
     [ObservableProperty] private string _preJinglePath = string.Empty;
     [ObservableProperty] private string _postJinglePath = string.Empty;
+    [ObservableProperty] private string _secondaryAudioPath = string.Empty;
+    [ObservableProperty] private string _secondaryTtsText = string.Empty;
+    [ObservableProperty] private BuiltInJinglePreset? _selectedPreJinglePreset;
+    [ObservableProperty] private BuiltInJinglePreset? _selectedPostJinglePreset;
+
+    public IReadOnlyList<EffectOverrideOption> EffectOverrideOptions { get; } =
+    [
+        new(null, "Genel Ayar"),
+        new(AudioEffectType.None, "Efekt Yok"),
+        new(AudioEffectType.Echo, "Yankı (Echo)"),
+        new(AudioEffectType.Reverb, "Salon (Reverb)"),
+        new(AudioEffectType.Megaphone, "Megafon"),
+        new(AudioEffectType.Radio, "Radyo")
+    ];
+
+    public IReadOnlyList<BuiltInJinglePreset> BuiltInJinglePresets => BuiltInJingles.Presets;
 
     public string PreJingleDisplay => string.IsNullOrWhiteSpace(PreJinglePath) ? "Ön jingle seçilmedi" : Path.GetFileName(PreJinglePath);
     public string PostJingleDisplay => string.IsNullOrWhiteSpace(PostJinglePath) ? "Son jingle seçilmedi" : Path.GetFileName(PostJinglePath);
+    public string SecondaryAudioDisplay => string.IsNullOrWhiteSpace(SecondaryAudioPath) ? "İkinci dil / ek ses yok" : Path.GetFileName(SecondaryAudioPath);
 
     [ObservableProperty] private string _liveSummary = string.Empty;
     [ObservableProperty] private string _ttsInputText = string.Empty;
@@ -150,8 +170,10 @@ public sealed partial class RuleEditorViewModel : ObservableObject
         Priority = rule.Priority;
         VolumeOverrideText = rule.VolumeOverride?.ToString() ?? string.Empty;
         DuckOverrideText = rule.DuckLevelOverride?.ToString() ?? string.Empty;
+        EffectOverride = rule.EffectOverride;
         PreJinglePath = rule.PreJinglePath ?? string.Empty;
         PostJinglePath = rule.PostJinglePath ?? string.Empty;
+        SecondaryAudioPath = rule.SecondaryAudioPath ?? string.Empty;
 
         PropertyChanged += (_, e) =>
         {
@@ -282,8 +304,10 @@ public sealed partial class RuleEditorViewModel : ObservableObject
             Priority = Priority,
             VolumeOverride = int.TryParse(VolumeOverrideText, out var vo) ? Math.Clamp(vo, 0, 100) : null,
             DuckLevelOverride = int.TryParse(DuckOverrideText, out var doVal) ? Math.Clamp(doVal, 0, 100) : null,
+            EffectOverride = EffectOverride,
             PreJinglePath = string.IsNullOrWhiteSpace(PreJinglePath) ? null : PreJinglePath.Trim(),
-            PostJinglePath = string.IsNullOrWhiteSpace(PostJinglePath) ? null : PostJinglePath.Trim()
+            PostJinglePath = string.IsNullOrWhiteSpace(PostJinglePath) ? null : PostJinglePath.Trim(),
+            SecondaryAudioPath = string.IsNullOrWhiteSpace(SecondaryAudioPath) ? null : SecondaryAudioPath.Trim()
         };
     }
 
@@ -365,6 +389,54 @@ public sealed partial class RuleEditorViewModel : ObservableObject
 
     partial void OnPreJinglePathChanged(string value) => OnPropertyChanged(nameof(PreJingleDisplay));
     partial void OnPostJinglePathChanged(string value) => OnPropertyChanged(nameof(PostJingleDisplay));
+    partial void OnSecondaryAudioPathChanged(string value) => OnPropertyChanged(nameof(SecondaryAudioDisplay));
+
+    partial void OnSelectedPreJinglePresetChanged(BuiltInJinglePreset? value)
+    {
+        if (value != null)
+            PreJinglePath = BuiltInJingles.EnsureJingleFile(value.Id);
+    }
+
+    partial void OnSelectedPostJinglePresetChanged(BuiltInJinglePreset? value)
+    {
+        if (value != null)
+            PostJinglePath = BuiltInJingles.EnsureJingleFile(value.Id);
+    }
+
+    [RelayCommand]
+    private void BrowseSecondaryAudio()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "Ses Dosyaları|*.mp3;*.wav;*.ogg;*.m4a;*.wma;*.aac;*.flac|Tüm Dosyalar|*.*"
+        };
+        if (dlg.ShowDialog() == true)
+            SecondaryAudioPath = dlg.FileName;
+    }
+
+    [RelayCommand]
+    private void ClearSecondaryAudio() => SecondaryAudioPath = string.Empty;
+
+    [RelayCommand]
+    private async Task GenerateSecondaryTtsAsync()
+    {
+        if (_ttsService == null || string.IsNullOrWhiteSpace(SecondaryTtsText)) return;
+        Directory.CreateDirectory(AppPaths.AudioLibraryDirectory);
+        var safeName = $"tts_en_{DateTime.Now:yyyyMMdd_HHmmss}.wav";
+        var dest = Path.Combine(AppPaths.AudioLibraryDirectory, safeName);
+
+        var voices = _ttsService.GetInstalledVoices();
+        var enVoice = voices.FirstOrDefault(v => v.Contains("en-", StringComparison.OrdinalIgnoreCase)
+                                              || v.Contains("English", StringComparison.OrdinalIgnoreCase));
+        var actualPath = await _ttsService.SynthesizeToWavAsync(
+            SecondaryTtsText.Trim(),
+            dest,
+            voiceName: enVoice ?? _getTtsVoice?.Invoke(),
+            rate: _getTtsRate?.Invoke() ?? 0);
+
+        SecondaryAudioPath = actualPath;
+        SecondaryTtsText = string.Empty;
+    }
 
     private static AudioPathItem CreateDisplayItem(string path)
     {

@@ -70,11 +70,13 @@ public sealed partial class AnnouncementsViewModel : ObservableObject
 
     public ObservableCollection<RuleCardItemViewModel> Rules { get; } = new();
     public ObservableCollection<WeeklyScheduleDayViewModel> WeeklyScheduleDays { get; } = new();
+    public ObservableCollection<string> AudioHealthIssues { get; } = new();
     public LocalizationService Loc => LocalizationService.Instance;
 
     [ObservableProperty] private RuleEditorViewModel? _activeEditor;
     [ObservableProperty] private bool _isEmpty;
     [ObservableProperty] private bool _isWeeklyScheduleVisible;
+    [ObservableProperty] private bool _hasHealthIssues;
 
     public AnnouncementsViewModel(
         AnnouncementSchedulerService scheduler,
@@ -104,6 +106,43 @@ public sealed partial class AnnouncementsViewModel : ObservableObject
         }
         IsEmpty = Rules.Count == 0;
         RefreshWeeklySchedule();
+        CheckAudioHealth();
+    }
+
+    [RelayCommand]
+    public void CheckAudioHealth()
+    {
+        AudioHealthIssues.Clear();
+        var profile = _settings.GetActiveProfile();
+        foreach (var rule in profile.Rules)
+        {
+            if (rule.AudioPaths.Count == 0)
+            {
+                AudioHealthIssues.Add($"'{rule.Name}': Ses dosyası seçilmemiş.");
+                continue;
+            }
+
+            foreach (var p in rule.AudioPaths)
+            {
+                if (rule.SourceType == AudioSourceType.Folder)
+                {
+                    if (!Directory.Exists(p))
+                        AudioHealthIssues.Add($"'{rule.Name}': Klasör bulunamadı ({p}).");
+                }
+                else if (!File.Exists(p))
+                {
+                    AudioHealthIssues.Add($"'{rule.Name}': Dosya bulunamadı ({Path.GetFileName(p)}).");
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(rule.PreJinglePath) && !File.Exists(rule.PreJinglePath))
+                AudioHealthIssues.Add($"'{rule.Name}': Ön jingle bulunamadı ({Path.GetFileName(rule.PreJinglePath)}).");
+            if (!string.IsNullOrWhiteSpace(rule.PostJinglePath) && !File.Exists(rule.PostJinglePath))
+                AudioHealthIssues.Add($"'{rule.Name}': Son jingle bulunamadı ({Path.GetFileName(rule.PostJinglePath)}).");
+            if (!string.IsNullOrWhiteSpace(rule.SecondaryAudioPath) && !File.Exists(rule.SecondaryAudioPath))
+                AudioHealthIssues.Add($"'{rule.Name}': İkinci dil dosyası bulunamadı ({Path.GetFileName(rule.SecondaryAudioPath)}).");
+        }
+        HasHealthIssues = AudioHealthIssues.Count > 0;
     }
 
     private void RefreshWeeklySchedule()
@@ -219,7 +258,18 @@ public sealed partial class AnnouncementsViewModel : ObservableObject
     {
         var path = item.Rule.AudioPaths.FirstOrDefault(File.Exists);
         if (string.IsNullOrWhiteSpace(path)) return;
-        await _playerService.PlayAsync(path, 0.85f, null, false, null, CancellationToken.None);
+        var audio = _settings.GetActiveProfile().AudioSettings;
+        var baseEffects = audio.Effects ?? new AudioEffectSettings();
+        var effectiveEffects = item.Rule.EffectOverride.HasValue
+            ? new AudioEffectSettings
+            {
+                Type = item.Rule.EffectOverride.Value,
+                MixPercent = baseEffects.MixPercent,
+                EchoDelayMs = baseEffects.EchoDelayMs,
+                EchoFeedbackPercent = baseEffects.EchoFeedbackPercent
+            }
+            : baseEffects;
+        await _playerService.PlayAsync(path, 0.85f, audio.OutputDeviceId, false, null, CancellationToken.None, false, effectiveEffects, audio.VoiceClarityEnabled);
     }
 
     [RelayCommand]

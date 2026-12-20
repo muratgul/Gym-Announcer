@@ -1,3 +1,5 @@
+using GymAnnouncer.Core.Models;
+
 namespace GymAnnouncer.Core.Interfaces;
 
 public interface IAudioPlayerService
@@ -12,5 +14,7 @@ public interface IAudioPlayerService
         bool normalize,
         IProgress<double>? progress,
         CancellationToken cancellationToken,
-        bool autoTrimSilence = false);
+        bool autoTrimSilence = false,
+        AudioEffectSettings? effects = null,
+        bool voiceClarity = false);
 }

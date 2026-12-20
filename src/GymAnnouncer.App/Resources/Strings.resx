@@ -117,4 +117,5 @@
   <data name="AudioLevelsHeader" xml:space="preserve"><value>SEVİYELER VE GEÇİŞLER</value></data>
   <data name="AudioDuckLevel" xml:space="preserve"><value>Kısma Seviyesi</value></data>
   <data name="AudioAnnounceVol" xml:space="preserve"><value>Anons Ses Seviyesi</value></data>
+  <data name="AudioEffectsHeader" xml:space="preserve"><value>ANONS SES EFEKTLERİ</value></data>
 </root>

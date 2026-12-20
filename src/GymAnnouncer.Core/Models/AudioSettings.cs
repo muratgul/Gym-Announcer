@@ -25,6 +25,17 @@ public sealed class AudioSettings
     public bool SkipDuckingIfNoAudioPlaying { get; set; } = true;
     public int QueueMergeGapThresholdMs { get; set; } = 3000;
     public bool AutoTrimSilence { get; set; } = false;
+    public bool VoiceClarityEnabled { get; set; } = false;
     public bool SilenceAlertEnabled { get; set; } = false;
     public int SilenceAlertMinutes { get; set; } = 5;
+
+    public AudioEffectSettings Effects { get; set; } = new();
+}
+
+public sealed class AudioEffectSettings
+{
+    public AudioEffectType Type { get; set; } = AudioEffectType.None;
+    public int MixPercent { get; set; } = 35;
+    public int EchoDelayMs { get; set; } = 280;
+    public int EchoFeedbackPercent { get; set; } = 35;
 }

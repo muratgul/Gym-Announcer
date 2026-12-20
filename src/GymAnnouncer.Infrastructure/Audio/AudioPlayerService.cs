@@ -1,5 +1,6 @@
 using System.IO;
 using GymAnnouncer.Core.Interfaces;
+using GymAnnouncer.Core.Models;
 using Microsoft.Extensions.Logging;
 using NAudio.CoreAudioApi;
 using NAudio.Vorbis;
@@ -46,7 +47,9 @@ public sealed class AudioPlayerService : IAudioPlayerService
         bool normalize,
         IProgress<double>? progress,
         CancellationToken cancellationToken,
-        bool autoTrimSilence = false)
+        bool autoTrimSilence = false,
+        AudioEffectSettings? effects = null,
+        bool voiceClarity = false)
     {
         if (!FileExists(filePath))
             throw new FileNotFoundException("Audio file not found", filePath);
@@ -76,6 +79,16 @@ public sealed class AudioPlayerService : IAudioPlayerService
                 SkipOver = trimStart.Value,
                 Take = trimLength.Value
             };
+        }
+
+        if (voiceClarity)
+        {
+            sampleProvider = new VoiceClaritySampleProvider(sampleProvider);
+        }
+
+        if (effects != null && effects.Type != AudioEffectType.None)
+        {
+            sampleProvider = new AudioEffectSampleProvider(sampleProvider, effects);
         }
 
         var effectiveVolume = Math.Clamp(volume01 * gain, 0f, 1.5f);

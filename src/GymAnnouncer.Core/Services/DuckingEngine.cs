@@ -474,6 +474,17 @@ public sealed class DuckingEngine : IDisposable
                 await _playerService.PlayAsync(item.PreJinglePath, volume01, settings.OutputDeviceId, false, null, ct);
             }
 
+            var baseEffects = settings.Effects ?? new AudioEffectSettings();
+            var effectiveEffects = item.EffectOverride.HasValue
+                ? new AudioEffectSettings
+                {
+                    Type = item.EffectOverride.Value,
+                    MixPercent = baseEffects.MixPercent,
+                    EchoDelayMs = baseEffects.EchoDelayMs,
+                    EchoFeedbackPercent = baseEffects.EchoFeedbackPercent
+                }
+                : baseEffects;
+
             var repeats = Math.Max(1, item.RepeatCount);
             for (int i = 0; i < repeats; i++)
             {
@@ -484,7 +495,13 @@ public sealed class DuckingEngine : IDisposable
                     RaiseStatusChanged();
                 });
 
-                await _playerService.PlayAsync(item.FilePath, volume01, settings.OutputDeviceId, settings.NormalizeAnnouncements, progress, ct, settings.AutoTrimSilence);
+                await _playerService.PlayAsync(item.FilePath, volume01, settings.OutputDeviceId, settings.NormalizeAnnouncements, progress, ct, settings.AutoTrimSilence, effectiveEffects, settings.VoiceClarityEnabled);
+
+                if (!string.IsNullOrWhiteSpace(item.SecondaryFilePath) && _playerService.FileExists(item.SecondaryFilePath))
+                {
+                    await _clock.DelayAsync(TimeSpan.FromMilliseconds(400), ct);
+                    await _playerService.PlayAsync(item.SecondaryFilePath, volume01, settings.OutputDeviceId, settings.NormalizeAnnouncements, null, ct, settings.AutoTrimSilence, effectiveEffects, settings.VoiceClarityEnabled);
+                }
 
                 if (i < repeats - 1 && item.RepeatDelayMs > 0)
                     await _clock.DelayAsync(TimeSpan.FromMilliseconds(item.RepeatDelayMs), ct);

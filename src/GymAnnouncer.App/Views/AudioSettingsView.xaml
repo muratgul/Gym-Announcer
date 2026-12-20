@@ -157,6 +157,14 @@
                         </StackPanel>
                     </DockPanel>
                     <DockPanel Margin="0,8,0,0">
+                        <CheckBox IsChecked="{Binding VoiceClarityEnabled}" Style="{StaticResource iOSToggleSwitch}" DockPanel.Dock="Right" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Konuşma Netleştirme (Kompresör)" Style="{StaticResource iOSBodyText}" VerticalAlignment="Center" />
+                            <Label Style="{StaticResource iOSInfoBadge}"
+                                   ToolTip="Anons sesindeki ani iniş çıkışları dengeler ve konuşma frekanslarını öne çıkararak müziğin altında kaybolmasını önler." />
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Margin="0,8,0,0">
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center">
                             <TextBox Text="{Binding SilenceAlertMinutes}" Width="64" Padding="6,5"
                                      HorizontalContentAlignment="Center" VerticalContentAlignment="Center"
@@ -169,6 +177,76 @@
                                    ToolTip="Çalışma saatleri içinde arka plan müziği belirtilen dakika boyunca tamamen susarsa uyarı gösterir." />
                         </StackPanel>
                     </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Announcement Audio Effects -->
+            <TextBlock Text="{Binding Loc[AudioEffectsHeader]}" Style="{StaticResource iOSSectionHeader}" />
+            <Border Style="{StaticResource iOSCard}">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,10">
+                        <Button Content="Efekti Test Et" Command="{Binding TestDuckingCommand}"
+                                Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" Padding="12,6" />
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="Ses Efekti" FontSize="14" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                            <Label Style="{StaticResource iOSInfoBadge}"
+                                   ToolTip="Anonslara gerçek zamanlı yankı (echo), salon (reverb), megafon veya radyo efekti uygular. Canlı TTS anonsları dahil tüm anonslarda çalışır." />
+                        </StackPanel>
+                    </DockPanel>
+
+                    <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="10" Padding="3">
+                        <UniformGrid Columns="5">
+                            <RadioButton Content="Yok" Style="{StaticResource iOSSegmentedButton}"
+                                         IsChecked="{Binding EffectType, Converter={StaticResource EnumEquals}, ConverterParameter=None}" />
+                            <RadioButton Content="Yankı (Echo)" Style="{StaticResource iOSSegmentedButton}"
+                                         IsChecked="{Binding EffectType, Converter={StaticResource EnumEquals}, ConverterParameter=Echo}" />
+                            <RadioButton Content="Salon (Reverb)" Style="{StaticResource iOSSegmentedButton}"
+                                         IsChecked="{Binding EffectType, Converter={StaticResource EnumEquals}, ConverterParameter=Reverb}" />
+                            <RadioButton Content="Megafon" Style="{StaticResource iOSSegmentedButton}"
+                                         IsChecked="{Binding EffectType, Converter={StaticResource EnumEquals}, ConverterParameter=Megaphone}" />
+                            <RadioButton Content="Radyo" Style="{StaticResource iOSSegmentedButton}"
+                                         IsChecked="{Binding EffectType, Converter={StaticResource EnumEquals}, ConverterParameter=Radio}" />
+                        </UniformGrid>
+                    </Border>
+
+                    <StackPanel Margin="0,12,0,0" Visibility="{Binding HasEffectSelected, Converter={StaticResource BoolToVis}}">
+                        <DockPanel Margin="0,0,0,2">
+                            <TextBlock Text="Efekt Yoğunluğu (Mix)" Style="{StaticResource iOSBodyText}" />
+                            <TextBlock Text="{Binding EffectMixPercent, StringFormat={}{0}%}" HorizontalAlignment="Right"
+                                       FontWeight="SemiBold" Foreground="{DynamicResource IosBlueBrush}" />
+                        </DockPanel>
+                        <Slider Value="{Binding EffectMixPercent}" Minimum="5" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
+                                Style="{StaticResource iOSSlider}" />
+                    </StackPanel>
+
+                    <Grid Margin="0,12,0,0" Visibility="{Binding IsEchoSelected, Converter={StaticResource BoolToVis}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="20" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <StackPanel Grid.Column="0">
+                            <DockPanel Margin="0,0,0,2">
+                                <TextBlock Text="Yankı Gecikmesi" Style="{StaticResource iOSBodyText}" />
+                                <TextBlock Text="{Binding EchoDelayMs, StringFormat={}{0} ms}" HorizontalAlignment="Right"
+                                           FontWeight="SemiBold" Foreground="{DynamicResource IosBlueBrush}" />
+                            </DockPanel>
+                            <Slider Value="{Binding EchoDelayMs}" Minimum="80" Maximum="800" TickFrequency="20" IsSnapToTickEnabled="True"
+                                    Style="{StaticResource iOSSlider}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2">
+                            <DockPanel Margin="0,0,0,2">
+                                <TextBlock Text="Yankı Tekrarı (Feedback)" Style="{StaticResource iOSBodyText}" />
+                                <TextBlock Text="{Binding EchoFeedbackPercent, StringFormat={}{0}%}" HorizontalAlignment="Right"
+                                           FontWeight="SemiBold" Foreground="{DynamicResource IosBlueBrush}" />
+                            </DockPanel>
+                            <Slider Value="{Binding EchoFeedbackPercent}" Minimum="10" Maximum="75" TickFrequency="5" IsSnapToTickEnabled="True"
+                                    Style="{StaticResource iOSSlider}" />
+                        </StackPanel>
+                    </Grid>
                 </StackPanel>
             </Border>
 

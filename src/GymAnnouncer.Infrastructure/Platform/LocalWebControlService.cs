@@ -154,7 +154,9 @@ public sealed class LocalWebControlService : IDisposable
                     nextRule = nextRule?.Name ?? "-",
                     nextTime = nextTime?.ToString("HH:mm") ?? "--:--",
                     announcementVolume = audio.AnnouncementVolumePercent,
-                    duckLevel = audio.DuckLevelPercent
+                    duckLevel = audio.DuckLevelPercent,
+                    effectType = (audio.Effects?.Type ?? AudioEffectType.None).ToString(),
+                    effectMix = audio.Effects?.MixPercent ?? 35
                 });
                 await WriteResponseAsync(stream, 200, "OK", "application/json; charset=utf-8", json, ct);
                 return;
@@ -197,6 +199,11 @@ public sealed class LocalWebControlService : IDisposable
                         audio.AnnouncementVolumePercent = Math.Clamp(vol, 0, 100);
                     if (doc.RootElement.TryGetProperty("duckLevel", out var duckEl) && duckEl.TryGetInt32(out var duck))
                         audio.DuckLevelPercent = Math.Clamp(duck, 0, 100);
+                    audio.Effects ??= new AudioEffectSettings();
+                    if (doc.RootElement.TryGetProperty("effectType", out var effEl) && Enum.TryParse<AudioEffectType>(effEl.GetString(), true, out var effType))
+                        audio.Effects.Type = effType;
+                    if (doc.RootElement.TryGetProperty("effectMix", out var mixEl) && mixEl.TryGetInt32(out var mix))
+                        audio.Effects.MixPercent = Math.Clamp(mix, 0, 100);
                 }
                 await WriteResponseAsync(stream, 200, "OK", "application/json; charset=utf-8", "{\"ok\":true}", ct);
                 return;
@@ -600,9 +607,23 @@ public sealed class LocalWebControlService : IDisposable
         <div class="slider-head"><span>Anons Sesi</span><span id="volVal" class="slider-val">90%</span></div>
         <input id="volSlider" type="range" min="0" max="100" value="90" oninput="document.getElementById('volVal').textContent=this.value+'%'" onchange="saveAudio()" />
       </div>
-      <div class="slider-row" style="margin-bottom:0">
+      <div class="slider-row">
         <div class="slider-head"><span>Müzik Kısma Seviyesi</span><span id="duckVal" class="slider-val">20%</span></div>
         <input id="duckSlider" type="range" min="0" max="100" value="20" oninput="document.getElementById('duckVal').textContent=this.value+'%'" onchange="saveAudio()" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span>Anons Ses Efekti</span></div>
+        <select id="effectSelect" onchange="saveAudio()" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-size:15px">
+          <option value="None">Efekt Yok</option>
+          <option value="Echo">Yankı (Echo)</option>
+          <option value="Reverb">Salon (Reverb)</option>
+          <option value="Megaphone">Megafon</option>
+          <option value="Radio">Radyo</option>
+        </select>
+      </div>
+      <div class="slider-row" style="margin-bottom:0">
+        <div class="slider-head"><span>Efekt Yoğunluğu</span><span id="mixVal" class="slider-val">35%</span></div>
+        <input id="mixSlider" type="range" min="5" max="100" value="35" oninput="document.getElementById('mixVal').textContent=this.value+'%'" onchange="saveAudio()" />
       </div>
     </div>
 
@@ -704,6 +725,13 @@ async function refresh(){
       document.getElementById('duckSlider').value = d.duckLevel;
       document.getElementById('duckVal').textContent = d.duckLevel + '%';
     }
+    if (d.effectType) {
+      document.getElementById('effectSelect').value = d.effectType;
+    }
+    if (typeof d.effectMix === 'number') {
+      document.getElementById('mixSlider').value = d.effectMix;
+      document.getElementById('mixVal').textContent = d.effectMix + '%';
+    }
     const np = document.getElementById('nowPlayingCard');
     if (d.playing) {
       np.classList.add('active');
@@ -727,10 +755,12 @@ async function post(url, msg, payload){
 async function saveAudio(){
   const v = parseInt(document.getElementById('volSlider').value, 10);
   const d = parseInt(document.getElementById('duckSlider').value, 10);
+  const e = document.getElementById('effectSelect').value;
+  const m = parseInt(document.getElementById('mixSlider').value, 10);
   await apiFetch('/api/audio', {
     method:'POST',
     headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({announcementVolume: v, duckLevel: d})
+    body: JSON.stringify({announcementVolume: v, duckLevel: d, effectType: e, effectMix: m})
   });
   showToast('Ses ayarları güncellendi');
 }

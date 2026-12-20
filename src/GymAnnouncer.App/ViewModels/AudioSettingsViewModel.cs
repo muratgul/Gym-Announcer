@@ -61,9 +61,20 @@ public sealed partial class AudioSettingsViewModel : ObservableObject
     [ObservableProperty] private bool _respectManualVolumeChange;
     [ObservableProperty] private bool _skipDuckingIfNoAudioPlaying;
     [ObservableProperty] private bool _autoTrimSilence;
+    [ObservableProperty] private bool _voiceClarityEnabled;
     [ObservableProperty] private bool _silenceAlertEnabled;
     [ObservableProperty] private int _silenceAlertMinutes = 5;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasEffectSelected))]
+    [NotifyPropertyChangedFor(nameof(IsEchoSelected))]
+    private AudioEffectType _effectType = AudioEffectType.None;
+    [ObservableProperty] private int _effectMixPercent = 35;
+    [ObservableProperty] private int _echoDelayMs = 280;
+    [ObservableProperty] private int _echoFeedbackPercent = 35;
     [ObservableProperty] private string _testStatusMessage = string.Empty;
+
+    public bool HasEffectSelected => EffectType != AudioEffectType.None;
+    public bool IsEchoSelected => EffectType == AudioEffectType.Echo;
 
     public AudioSettingsViewModel(
         IAudioSessionService sessionService,
@@ -98,8 +109,14 @@ public sealed partial class AudioSettingsViewModel : ObservableObject
         RespectManualVolumeChange = a.RespectManualVolumeChange;
         SkipDuckingIfNoAudioPlaying = a.SkipDuckingIfNoAudioPlaying;
         AutoTrimSilence = a.AutoTrimSilence;
+        VoiceClarityEnabled = a.VoiceClarityEnabled;
         SilenceAlertEnabled = a.SilenceAlertEnabled;
         SilenceAlertMinutes = Math.Max(1, a.SilenceAlertMinutes);
+        a.Effects ??= new AudioEffectSettings();
+        EffectType = a.Effects.Type;
+        EffectMixPercent = Math.Clamp(a.Effects.MixPercent, 0, 100);
+        EchoDelayMs = Math.Clamp(a.Effects.EchoDelayMs, 50, 1500);
+        EchoFeedbackPercent = Math.Clamp(a.Effects.EchoFeedbackPercent, 5, 80);
         _loading = false;
 
         RefreshDevices();
@@ -131,8 +148,14 @@ public sealed partial class AudioSettingsViewModel : ObservableObject
         a.RespectManualVolumeChange = RespectManualVolumeChange;
         a.SkipDuckingIfNoAudioPlaying = SkipDuckingIfNoAudioPlaying;
         a.AutoTrimSilence = AutoTrimSilence;
+        a.VoiceClarityEnabled = VoiceClarityEnabled;
         a.SilenceAlertEnabled = SilenceAlertEnabled;
         a.SilenceAlertMinutes = Math.Max(1, SilenceAlertMinutes);
+        a.Effects ??= new AudioEffectSettings();
+        a.Effects.Type = EffectType;
+        a.Effects.MixPercent = Math.Clamp(EffectMixPercent, 0, 100);
+        a.Effects.EchoDelayMs = Math.Clamp(EchoDelayMs, 50, 1500);
+        a.Effects.EchoFeedbackPercent = Math.Clamp(EchoFeedbackPercent, 5, 80);
 
         _scheduler.UpdateSettings(_settings);
         await _settingsStore.SaveAsync(_settings);

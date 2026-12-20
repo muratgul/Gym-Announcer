@@ -46,7 +46,9 @@ public sealed class AnnouncementRule
 
     public int? VolumeOverride { get; set; }
     public int? DuckLevelOverride { get; set; }
+    public AudioEffectType? EffectOverride { get; set; }
 
     public string? PreJinglePath { get; set; }
     public string? PostJinglePath { get; set; }
+    public string? SecondaryAudioPath { get; set; }
 }

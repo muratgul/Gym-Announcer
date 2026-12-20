@@ -81,16 +81,20 @@ public class DuckingEngineTests
     {
         public HashSet<string> ExistingFiles { get; } = new();
         public List<string> PlayedFiles { get; } = new();
+        public AudioEffectSettings? LastEffects { get; private set; }
+        public bool LastVoiceClarity { get; private set; }
         public bool ThrowOnPlay { get; set; }
         public Action? OnDuringPlay { get; set; }
 
         public bool FileExists(string filePath) => ExistingFiles.Contains(filePath);
         public Task<double> GetDurationSecondsAsync(string filePath, CancellationToken cancellationToken = default) => Task.FromResult(2.0);
 
-        public Task PlayAsync(string filePath, float volume01, string? outputDeviceId, bool normalize, IProgress<double>? progress, CancellationToken cancellationToken, bool autoTrimSilence = false)
+        public Task PlayAsync(string filePath, float volume01, string? outputDeviceId, bool normalize, IProgress<double>? progress, CancellationToken cancellationToken, bool autoTrimSilence = false, AudioEffectSettings? effects = null, bool voiceClarity = false)
         {
             if (ThrowOnPlay) throw new InvalidOperationException("Playback error");
             PlayedFiles.Add(filePath);
+            LastEffects = effects;
+            LastVoiceClarity = voiceClarity;
             OnDuringPlay?.Invoke();
             progress?.Report(1.0);
             return Task.CompletedTask;
@@ -243,5 +247,83 @@ public class DuckingEngineTests
 
         await engine.EndManualDuckAsync();
         Assert.Equal(0.70f, sessions.Sessions["spotify"].Vol, 2);
+    }
+
+    [Fact]
+    public async Task DuckingEngine_ForwardsAudioEffectSettings_ToPlayer()
+    {
+        var sessions = new FakeAudioSessionService();
+        var player = new FakeAudioPlayerService();
+        player.ExistingFiles.Add("a.mp3");
+
+        var engine = new DuckingEngine(sessions, player, new InMemoryRecoveryStore(), new InMemoryHistoryStore(), new NullNotificationService(), new FakeClock(), NullLogger<DuckingEngine>.Instance);
+        var settings = new AudioSettings
+        {
+            SkipDuckingIfNoAudioPlaying = true,
+            Effects = new AudioEffectSettings
+            {
+                Type = AudioEffectType.Echo,
+                MixPercent = 45,
+                EchoDelayMs = 320,
+                EchoFeedbackPercent = 40
+            }
+        };
+
+        await engine.EnqueueAsync(new AnnouncementRequest { RuleName = "EchoTest", FilePath = "a.mp3" }, settings);
+
+        Assert.NotNull(player.LastEffects);
+        Assert.Equal(AudioEffectType.Echo, player.LastEffects!.Type);
+        Assert.Equal(45, player.LastEffects.MixPercent);
+        Assert.Equal(320, player.LastEffects.EchoDelayMs);
+        Assert.Equal(40, player.LastEffects.EchoFeedbackPercent);
+    }
+
+    [Fact]
+    public async Task DuckingEngine_RuleEffectOverride_OverridesGlobalEffect()
+    {
+        var sessions = new FakeAudioSessionService();
+        var player = new FakeAudioPlayerService();
+        player.ExistingFiles.Add("a.mp3");
+
+        var engine = new DuckingEngine(sessions, player, new InMemoryRecoveryStore(), new InMemoryHistoryStore(), new NullNotificationService(), new FakeClock(), NullLogger<DuckingEngine>.Instance);
+        var settings = new AudioSettings
+        {
+            SkipDuckingIfNoAudioPlaying = true,
+            VoiceClarityEnabled = true,
+            Effects = new AudioEffectSettings { Type = AudioEffectType.None, MixPercent = 55 }
+        };
+
+        await engine.EnqueueAsync(new AnnouncementRequest
+        {
+            RuleName = "OverrideTest",
+            FilePath = "a.mp3",
+            EffectOverride = AudioEffectType.Megaphone
+        }, settings);
+
+        Assert.NotNull(player.LastEffects);
+        Assert.Equal(AudioEffectType.Megaphone, player.LastEffects!.Type);
+        Assert.Equal(55, player.LastEffects.MixPercent);
+        Assert.True(player.LastVoiceClarity);
+    }
+
+    [Fact]
+    public async Task DuckingEngine_BilingualSecondaryFile_PlaysAfterPrimary()
+    {
+        var sessions = new FakeAudioSessionService();
+        var player = new FakeAudioPlayerService();
+        player.ExistingFiles.Add("tr.mp3");
+        player.ExistingFiles.Add("en.mp3");
+
+        var engine = new DuckingEngine(sessions, player, new InMemoryRecoveryStore(), new InMemoryHistoryStore(), new NullNotificationService(), new FakeClock(), NullLogger<DuckingEngine>.Instance);
+        var settings = new AudioSettings { SkipDuckingIfNoAudioPlaying = true };
+
+        await engine.EnqueueAsync(new AnnouncementRequest
+        {
+            RuleName = "BilingualTest",
+            FilePath = "tr.mp3",
+            SecondaryFilePath = "en.mp3"
+        }, settings);
+
+        Assert.Equal(new[] { "tr.mp3", "en.mp3" }, player.PlayedFiles);
     }
 }

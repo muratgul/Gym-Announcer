@@ -150,6 +150,8 @@ public sealed class AnnouncementSchedulerService : IDisposable
             Priority = rule.Priority,
             VolumeOverride = rule.VolumeOverride,
             DuckLevelOverride = rule.DuckLevelOverride,
+            EffectOverride = rule.EffectOverride,
+            SecondaryFilePath = rule.SecondaryAudioPath,
             IsManual = true
         };
 
@@ -435,6 +437,8 @@ public sealed class AnnouncementSchedulerService : IDisposable
             Priority = rule.Priority,
             VolumeOverride = rule.VolumeOverride,
             DuckLevelOverride = rule.DuckLevelOverride,
+            EffectOverride = rule.EffectOverride,
+            SecondaryFilePath = rule.SecondaryAudioPath,
             IsManual = false
         };
 

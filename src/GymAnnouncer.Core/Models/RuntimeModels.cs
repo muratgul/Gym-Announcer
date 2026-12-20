@@ -62,6 +62,8 @@ public sealed class AnnouncementRequest
     public int Priority { get; init; } = 0;
     public int? VolumeOverride { get; init; }
     public int? DuckLevelOverride { get; init; }
+    public AudioEffectType? EffectOverride { get; init; }
+    public string? SecondaryFilePath { get; init; }
     public bool IsManual { get; init; }
 }
 

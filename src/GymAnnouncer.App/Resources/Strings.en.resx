@@ -117,4 +117,5 @@
   <data name="AudioLevelsHeader" xml:space="preserve"><value>LEVELS &amp; FADES</value></data>
   <data name="AudioDuckLevel" xml:space="preserve"><value>Ducking Level</value></data>
   <data name="AudioAnnounceVol" xml:space="preserve"><value>Announcement Volume</value></data>
+  <data name="AudioEffectsHeader" xml:space="preserve"><value>ANNOUNCEMENT AUDIO EFFECTS</value></data>
 </root>

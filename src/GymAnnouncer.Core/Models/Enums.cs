@@ -87,3 +87,12 @@ public enum AnnouncementHistoryStatus
     Error,
     Cancelled
 }
+
+public enum AudioEffectType
+{
+    None,
+    Echo,
+    Reverb,
+    Megaphone,
+    Radio
+}
