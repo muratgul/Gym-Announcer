@@ -567,4 +567,22 @@ public sealed partial class SettingsViewModel : ObservableObject
             UpdateReleaseUrl = string.Empty;
         }
     }
+
+    [RelayCommand]
+    private void OpenUpdateReleaseUrl()
+    {
+        if (string.IsNullOrWhiteSpace(UpdateReleaseUrl)) return;
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = UpdateReleaseUrl,
+                UseShellExecute = true
+            });
+        }
+        catch
+        {
+            // Ignore browser launch failures
+        }
+    }
 }

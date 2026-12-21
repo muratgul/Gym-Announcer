@@ -360,7 +360,13 @@
                             Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" />
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{Binding UpdateStatusText}" Style="{StaticResource iOSBodyText}" FontWeight="SemiBold" />
-                        <TextBlock Text="{Binding UpdateReleaseUrl}" Style="{StaticResource iOSCaptionText}" />
+                        <TextBlock Style="{StaticResource iOSCaptionText}" Margin="0,2,0,0"
+                                   Visibility="{Binding UpdateReleaseUrl, Converter={StaticResource NullToVis}}">
+                            <Hyperlink Command="{Binding OpenUpdateReleaseUrlCommand}"
+                                       Foreground="{DynamicResource IosBlueBrush}">
+                                <Run Text="{Binding UpdateReleaseUrl, Mode=OneWay}" />
+                            </Hyperlink>
+                        </TextBlock>
                     </StackPanel>
                 </DockPanel>
             </Border>
