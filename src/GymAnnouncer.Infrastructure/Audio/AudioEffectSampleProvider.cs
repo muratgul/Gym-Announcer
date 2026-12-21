@@ -22,6 +22,8 @@ public sealed class AudioEffectSampleProvider : ISampleProvider
 
     // Echo state
     private readonly float[][]? _echoBuffers;
+    private readonly float[]? _echoLpState;
+    private readonly float _echoDampCoeff;
     private readonly int _echoDelaySamples;
     private readonly float _echoFeedback;
     private int _echoPos;
@@ -50,6 +52,9 @@ public sealed class AudioEffectSampleProvider : ISampleProvider
             return;
         }
 
+        // Gentle ~4.2 kHz high-frequency damping in echo feedback path so repeated TTS sibilants decay naturally
+        _echoDampCoeff = MathF.Exp(-2f * MathF.PI * 4200f / _sampleRate);
+
         switch (_effectType)
         {
             case AudioEffectType.Echo:
@@ -58,7 +63,9 @@ public sealed class AudioEffectSampleProvider : ISampleProvider
                 _echoDelaySamples = Math.Max(1, (int)(_sampleRate * (delayMs / 1000.0)));
                 _echoFeedback = Math.Clamp((settings?.EchoFeedbackPercent ?? 35) / 100f, 0.05f, 0.80f);
                 _echoBuffers = CreateChannelBuffers(_channels, _echoDelaySamples);
-                _tailFrames = Math.Min(_sampleRate * 2, _echoDelaySamples * 4);
+                _echoLpState = new float[_channels];
+                int decayRepeats = Math.Max(3, (int)Math.Ceiling(Math.Log(0.008, _echoFeedback)));
+                _tailFrames = Math.Clamp(_echoDelaySamples * decayRepeats, (int)(_sampleRate * 0.45), _sampleRate * 4);
                 _tailFramesRemaining = _tailFrames;
                 break;
             }
@@ -103,6 +110,7 @@ public sealed class AudioEffectSampleProvider : ISampleProvider
                 _echoDelaySamples = Math.Max(1, (int)(_sampleRate * 0.065));
                 _echoFeedback = 0.18f;
                 _echoBuffers = CreateChannelBuffers(_channels, _echoDelaySamples);
+                _echoLpState = new float[_channels];
                 _tailFrames = (int)(_sampleRate * 0.25);
                 _tailFramesRemaining = _tailFrames;
                 break;
@@ -119,6 +127,8 @@ public sealed class AudioEffectSampleProvider : ISampleProvider
                         BiQuadFilter.LowPassFilter(_sampleRate, 7500f, 0.7f)
                     ];
                 }
+                _tailFrames = (int)(_sampleRate * 0.15);
+                _tailFramesRemaining = _tailFrames;
                 break;
             }
         }
@@ -141,50 +151,59 @@ public sealed class AudioEffectSampleProvider : ISampleProvider
             samplesRead += read;
         }
 
-        if (samplesRead > 0)
+        int alignedSamples = (samplesRead / _channels) * _channels;
+        if (alignedSamples > 0)
         {
-            ProcessFrames(buffer, offset, samplesRead / _channels, applyTailFade: false);
+            ProcessFrames(buffer, offset, alignedSamples / _channels, applyTailFade: false);
         }
 
         int tailSamples = 0;
-        if (_sourceEnded && _tailFramesRemaining > 0 && samplesRead < count)
+        if (_sourceEnded && _tailFramesRemaining > 0 && alignedSamples < count)
         {
-            int maxTailFrames = Math.Min((count - samplesRead) / _channels, _tailFramesRemaining);
+            int maxTailFrames = Math.Min((count - alignedSamples) / _channels, _tailFramesRemaining);
             if (maxTailFrames > 0)
             {
                 tailSamples = maxTailFrames * _channels;
-                Array.Clear(buffer, offset + samplesRead, tailSamples);
-                ProcessFrames(buffer, offset + samplesRead, maxTailFrames, applyTailFade: true);
+                // IMPORTANT: Never use Array.Clear(Array, ...) on ISampleProvider buffers because NAudio's WaveBuffer
+                // union-casts byte[] to float[], causing Array.Clear to clear only 1/4 of the float elements!
+                int tailOffset = offset + alignedSamples;
+                for (int i = 0; i < tailSamples; i++)
+                {
+                    buffer[tailOffset + i] = 0f;
+                }
+                ProcessFrames(buffer, tailOffset, maxTailFrames, applyTailFade: true);
             }
         }
 
-        return samplesRead + tailSamples;
+        return alignedSamples + tailSamples;
     }
 
     private void ProcessFrames(float[] buffer, int offset, int frames, bool applyTailFade)
     {
-        int fadeFrames = Math.Max(1, Math.Min(_tailFrames / 3, (int)(_sampleRate * 0.15)));
-        int silentPadFrames = (int)(_sampleRate * 0.05);
+        int fadeFrames = Math.Max(1, Math.Min(_tailFrames / 2, (int)(_sampleRate * 0.30)));
+        int silentPadFrames = (int)(_sampleRate * 0.06);
         for (int f = 0; f < frames; f++)
         {
             float tailGain = 1.0f;
             if (applyTailFade)
             {
                 if (_tailFramesRemaining <= silentPadFrames)
+                {
                     tailGain = 0f;
+                }
                 else if (_tailFramesRemaining <= silentPadFrames + fadeFrames)
-                    tailGain = Math.Clamp((float)(_tailFramesRemaining - silentPadFrames) / fadeFrames, 0f, 1f);
+                {
+                    float linear = Math.Clamp((float)(_tailFramesRemaining - silentPadFrames) / fadeFrames, 0f, 1f);
+                    tailGain = 0.5f * (1f - MathF.Cos(MathF.PI * linear));
+                }
                 _tailFramesRemaining--;
             }
 
             int frameBase = offset + f * _channels;
             for (int c = 0; c < _channels; c++)
             {
-                float dry = buffer[frameBase + c];
+                float dry = applyTailFade ? 0f : SanitizeInput(buffer[frameBase + c]);
                 float processed = ProcessSample(dry, c) * tailGain;
-                if (float.IsNaN(processed) || float.IsInfinity(processed))
-                    processed = dry * tailGain;
-
                 buffer[frameBase + c] = SoftLimit(processed);
             }
 
@@ -197,10 +216,30 @@ public sealed class AudioEffectSampleProvider : ISampleProvider
         }
     }
 
+    private static float SanitizeInput(float x)
+    {
+        if (float.IsNaN(x) || float.IsInfinity(x) || MathF.Abs(x) < 1e-20f)
+            return 0f;
+        return x;
+    }
+
+    /// <summary>
+    /// C1-continuous, strictly monotonic soft-knee limiter (value and slope match 1.0 at threshold, asymptotic to +-ceiling).
+    /// Prevents foldback discontinuities when speech + effect peaks exceed the linear threshold.
+    /// </summary>
     private static float SoftLimit(float x)
     {
-        if (x > 0.85f || x < -0.85f)
-            return MathF.Tanh(x * 0.95f) * 0.96f;
+        if (float.IsNaN(x) || float.IsInfinity(x))
+            return 0f;
+
+        const float threshold = 0.80f;
+        const float ceiling = 0.96f;
+        const float headroom = ceiling - threshold; // 0.16f
+
+        if (x > threshold)
+            return threshold + headroom * MathF.Tanh((x - threshold) / headroom);
+        if (x < -threshold)
+            return -threshold - headroom * MathF.Tanh((-x - threshold) / headroom);
         return x;
     }
 
@@ -211,9 +250,15 @@ public sealed class AudioEffectSampleProvider : ISampleProvider
             case AudioEffectType.Echo:
             {
                 var buf = _echoBuffers![channel];
-                float delayed = buf[_echoPos];
-                buf[_echoPos] = SoftLimit(dry * 0.85f + delayed * _echoFeedback);
-                return dry * (1f - _mix * 0.25f) + delayed * _mix;
+                float rawDelayed = buf[_echoPos];
+                float damped = rawDelayed * (1f - _echoDampCoeff) + _echoLpState![channel] * _echoDampCoeff;
+                if (MathF.Abs(damped) < 1e-15f) damped = 0f;
+                _echoLpState[channel] = damped;
+
+                float nextFeedback = SoftLimit(dry * 0.68f + damped * _echoFeedback);
+                if (MathF.Abs(nextFeedback) < 1e-15f) nextFeedback = 0f;
+                buf[_echoPos] = nextFeedback;
+                return dry * (1f - _mix * 0.25f) + damped * _mix;
             }
             case AudioEffectType.Reverb:
             {
@@ -236,13 +281,17 @@ public sealed class AudioEffectSampleProvider : ISampleProvider
                 var filters = _filters![channel];
                 for (int i = 0; i < filters.Length; i++)
                     s = filters[i].Transform(s);
+                if (float.IsNaN(s) || float.IsInfinity(s))
+                    s = 0f;
 
                 // Soft-clipping for classic PA/megaphone grit
                 s = MathF.Tanh(s * 2.2f) * 0.72f;
 
                 var buf = _echoBuffers![channel];
                 float slap = buf[_echoPos];
-                buf[_echoPos] = s + slap * _echoFeedback;
+                float nextSlap = SoftLimit(s + slap * _echoFeedback);
+                if (MathF.Abs(nextSlap) < 1e-15f) nextSlap = 0f;
+                buf[_echoPos] = nextSlap;
                 float wet = s + slap * 0.35f;
 
                 return dry * (1f - _mix) + wet * _mix;
@@ -253,6 +302,8 @@ public sealed class AudioEffectSampleProvider : ISampleProvider
                 var filters = _filters![channel];
                 for (int i = 0; i < filters.Length; i++)
                     s = filters[i].Transform(s);
+                if (float.IsNaN(s) || float.IsInfinity(s))
+                    s = 0f;
 
                 // Warm broadcast saturation
                 s = MathF.Tanh(s * 1.65f) * 0.78f;
@@ -292,7 +343,10 @@ public sealed class AudioEffectSampleProvider : ISampleProvider
         {
             float output = _buffer[_pos];
             _filterStore = output * _damp2 + _filterStore * _damp1;
-            _buffer[_pos] = input + _filterStore * _feedback;
+            if (Math.Abs(_filterStore) < 1e-15f) _filterStore = 0f;
+            float next = input + _filterStore * _feedback;
+            if (Math.Abs(next) < 1e-15f) next = 0f;
+            _buffer[_pos] = next;
             _pos++;
             if (_pos >= _buffer.Length) _pos = 0;
             return output;

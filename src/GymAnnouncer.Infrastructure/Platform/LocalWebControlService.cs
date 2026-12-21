@@ -269,14 +269,15 @@ public sealed class LocalWebControlService : IDisposable
 
                     if (!string.IsNullOrWhiteSpace(text))
                     {
-                        var wav = Path.Combine(AppPaths.AudioLibraryDirectory, $"remote_tts_{DateTime.Now:yyyyMMdd_HHmmss}.wav");
+                        var wav = Path.Combine(AppPaths.AudioLibraryDirectory, $"remote_tts_{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid().ToString("N")[..6]}.wav");
                         var actualPath = await _ttsService.SynthesizeToWavAsync(text, wav, voiceName: voice ?? _settings.TtsVoiceName, rate: _settings.TtsRate);
                         await _duckingEngine.EnqueueAsync(new AnnouncementRequest
                         {
                             RuleName = path == "/api/webhook/tts" ? "Webhook TTS" : "Mobil TTS Anons",
                             FilePath = actualPath,
                             Priority = priority,
-                            IsManual = true
+                            IsManual = true,
+                            IsTts = true
                         }, _settings.GetActiveProfile().AudioSettings);
                     }
                 }

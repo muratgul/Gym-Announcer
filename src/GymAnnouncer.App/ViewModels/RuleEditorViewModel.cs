@@ -364,7 +364,7 @@ public sealed partial class RuleEditorViewModel : ObservableObject
     private async Task GenerateTtsAudioAsync()
     {
         if (_ttsService == null || string.IsNullOrWhiteSpace(TtsInputText)) return;
-        var safeName = $"tts_{DateTime.Now:yyyyMMdd_HHmmss}.wav";
+        var safeName = $"tts_{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid().ToString("N")[..6]}.wav";
         var dest = Path.Combine(AppPaths.AudioLibraryDirectory, safeName);
         var actualPath = await _ttsService.SynthesizeToWavAsync(TtsInputText.Trim(), dest, voiceName: _getTtsVoice?.Invoke(), rate: _getTtsRate?.Invoke() ?? 0);
 
@@ -441,7 +441,7 @@ public sealed partial class RuleEditorViewModel : ObservableObject
     {
         if (_ttsService == null || string.IsNullOrWhiteSpace(SecondaryTtsText)) return;
         Directory.CreateDirectory(AppPaths.AudioLibraryDirectory);
-        var safeName = $"tts_en_{DateTime.Now:yyyyMMdd_HHmmss}.wav";
+        var safeName = $"tts_en_{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid().ToString("N")[..6]}.wav";
         var dest = Path.Combine(AppPaths.AudioLibraryDirectory, safeName);
 
         var voices = _ttsService.GetInstalledVoices();

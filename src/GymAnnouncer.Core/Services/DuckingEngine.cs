@@ -536,12 +536,6 @@ public sealed class DuckingEngine : IDisposable
 
         try
         {
-            if (!string.IsNullOrWhiteSpace(item.PreJinglePath) && _playerService.FileExists(item.PreJinglePath))
-            {
-                await _playerService.PlayAsync(item.PreJinglePath, volume01, primaryDeviceId, false, null, ct,
-                    secondaryOutputDeviceIds: secondaryDevices);
-            }
-
             var baseEffects = settings.Effects ?? new AudioEffectSettings();
             var effectiveEffects = item.EffectOverride.HasValue
                 ? new AudioEffectSettings
@@ -553,37 +547,59 @@ public sealed class DuckingEngine : IDisposable
                 }
                 : baseEffects;
 
+            var segments = new List<AudioPlaybackSegment>();
+            bool hasPreJingle = !string.IsNullOrWhiteSpace(item.PreJinglePath) && _playerService.FileExists(item.PreJinglePath);
+            if (hasPreJingle)
+            {
+                segments.Add(new AudioPlaybackSegment(item.PreJinglePath!, volume01));
+            }
+
             var repeats = Math.Max(1, item.RepeatCount);
+            bool primaryIsTts = item.IsTts || IsSynthesizedTtsPath(item.FilePath);
+            bool secondaryIsTts = item.IsTts || IsSynthesizedTtsPath(item.SecondaryFilePath);
             for (int i = 0; i < repeats; i++)
             {
-                ct.ThrowIfCancellationRequested();
+                int repeatIndex = i;
                 var progress = new Progress<double>(p =>
                 {
-                    PlaybackProgress = (i + p) / repeats;
+                    PlaybackProgress = (repeatIndex + p) / repeats;
                     RaiseStatusChanged();
                 });
 
-                await _playerService.PlayAsync(item.FilePath, volume01, primaryDeviceId, settings.NormalizeAnnouncements, progress, ct,
-                    settings.AutoTrimSilence, effectiveEffects, settings.VoiceClarityEnabled,
-                    secondaryDevices, ambientBedPath, ambientBedVol01);
+                int preGapMs = i == 0 ? (hasPreJingle ? 150 : 0) : Math.Max(0, item.RepeatDelayMs);
+                segments.Add(new AudioPlaybackSegment(
+                    item.FilePath,
+                    volume01,
+                    Normalize: settings.NormalizeAnnouncements,
+                    AutoTrimSilence: settings.AutoTrimSilence && !primaryIsTts,
+                    Effects: effectiveEffects,
+                    VoiceClarity: settings.VoiceClarityEnabled,
+                    AmbientBedPath: ambientBedPath,
+                    AmbientBedVolume01: ambientBedVol01,
+                    PreSilenceMs: preGapMs,
+                    Progress: progress));
 
                 if (!string.IsNullOrWhiteSpace(item.SecondaryFilePath) && _playerService.FileExists(item.SecondaryFilePath))
                 {
-                    await _clock.DelayAsync(TimeSpan.FromMilliseconds(400), ct);
-                    await _playerService.PlayAsync(item.SecondaryFilePath, volume01, primaryDeviceId, settings.NormalizeAnnouncements, null, ct,
-                        settings.AutoTrimSilence, effectiveEffects, settings.VoiceClarityEnabled,
-                        secondaryDevices, ambientBedPath, ambientBedVol01);
+                    segments.Add(new AudioPlaybackSegment(
+                        item.SecondaryFilePath,
+                        volume01,
+                        Normalize: settings.NormalizeAnnouncements,
+                        AutoTrimSilence: settings.AutoTrimSilence && !secondaryIsTts,
+                        Effects: effectiveEffects,
+                        VoiceClarity: settings.VoiceClarityEnabled,
+                        AmbientBedPath: ambientBedPath,
+                        AmbientBedVolume01: ambientBedVol01,
+                        PreSilenceMs: 400));
                 }
-
-                if (i < repeats - 1 && item.RepeatDelayMs > 0)
-                    await _clock.DelayAsync(TimeSpan.FromMilliseconds(item.RepeatDelayMs), ct);
             }
 
             if (!string.IsNullOrWhiteSpace(item.PostJinglePath) && _playerService.FileExists(item.PostJinglePath))
             {
-                await _playerService.PlayAsync(item.PostJinglePath, volume01, primaryDeviceId, false, null, ct,
-                    secondaryOutputDeviceIds: secondaryDevices);
+                segments.Add(new AudioPlaybackSegment(item.PostJinglePath, volume01, PreSilenceMs: 150));
             }
+
+            await _playerService.PlaySequenceAsync(segments, primaryDeviceId, ct, secondaryDevices);
 
             PlaybackProgress = 1.0;
             var elapsedMs = (int)(_clock.UtcNow - startedAt).TotalMilliseconds;
@@ -786,6 +802,22 @@ public sealed class DuckingEngine : IDisposable
         State = nextState;
         RaiseStatusChanged();
         return Task.CompletedTask;
+    }
+
+    private static bool IsSynthesizedTtsPath(string? filePath)
+    {
+        if (string.IsNullOrWhiteSpace(filePath))
+            return false;
+
+        var name = Path.GetFileName(filePath);
+        return name.StartsWith("quick_tts_", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("remote_tts_", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("tts_", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("closing_", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("class_", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("emergency_tts", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("gymann_preview_", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("gymann_voice_test_", StringComparison.OrdinalIgnoreCase);
     }
 
     private void RaiseStatusChanged() => StatusChanged?.Invoke(this, EventArgs.Empty);

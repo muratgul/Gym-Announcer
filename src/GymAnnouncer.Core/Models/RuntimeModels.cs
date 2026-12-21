@@ -71,6 +71,7 @@ public sealed class AnnouncementRequest
     public bool IsEmergency { get; init; }
     public string? SecondaryFilePath { get; init; }
     public bool IsManual { get; init; }
+    public bool IsTts { get; init; }
 }
 
 public sealed class TimelineItem

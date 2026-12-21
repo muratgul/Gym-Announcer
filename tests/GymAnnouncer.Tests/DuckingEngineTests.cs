@@ -83,6 +83,7 @@ public class DuckingEngineTests
         public List<string> PlayedFiles { get; } = new();
         public AudioEffectSettings? LastEffects { get; private set; }
         public bool LastVoiceClarity { get; private set; }
+        public bool LastAutoTrimSilence { get; private set; }
         public bool ThrowOnPlay { get; set; }
         public Action? OnDuringPlay { get; set; }
 
@@ -95,6 +96,7 @@ public class DuckingEngineTests
             PlayedFiles.Add(filePath);
             LastEffects = effects;
             LastVoiceClarity = voiceClarity;
+            LastAutoTrimSilence = autoTrimSilence;
             OnDuringPlay?.Invoke();
             progress?.Report(1.0);
             return Task.CompletedTask;
@@ -325,5 +327,44 @@ public class DuckingEngineTests
         }, settings);
 
         Assert.Equal(new[] { "tr.mp3", "en.mp3" }, player.PlayedFiles);
+    }
+
+    [Fact]
+    public async Task DuckingEngine_DisablesAutoTrimSilence_ForTtsRequestsAndSynthesizedTtsFiles()
+    {
+        var sessions = new FakeAudioSessionService();
+        var player = new FakeAudioPlayerService();
+        player.ExistingFiles.Add("custom_recording.mp3");
+        player.ExistingFiles.Add(@"C:\lib\quick_tts_20261221_120000_ab12cd.wav");
+        player.ExistingFiles.Add("manual_voice.wav");
+
+        var engine = new DuckingEngine(sessions, player, new InMemoryRecoveryStore(), new InMemoryHistoryStore(), new NullNotificationService(), new FakeClock(), NullLogger<DuckingEngine>.Instance);
+        var settings = new AudioSettings
+        {
+            SkipDuckingIfNoAudioPlaying = true,
+            AutoTrimSilence = true
+        };
+
+        await engine.EnqueueAsync(new AnnouncementRequest
+        {
+            RuleName = "Normal",
+            FilePath = "custom_recording.mp3"
+        }, settings);
+        Assert.True(player.LastAutoTrimSilence);
+
+        await engine.EnqueueAsync(new AnnouncementRequest
+        {
+            RuleName = "QuickTtsByPath",
+            FilePath = @"C:\lib\quick_tts_20261221_120000_ab12cd.wav"
+        }, settings);
+        Assert.False(player.LastAutoTrimSilence);
+
+        await engine.EnqueueAsync(new AnnouncementRequest
+        {
+            RuleName = "ExplicitTtsFlag",
+            FilePath = "manual_voice.wav",
+            IsTts = true
+        }, settings);
+        Assert.False(player.LastAutoTrimSilence);
     }
 }

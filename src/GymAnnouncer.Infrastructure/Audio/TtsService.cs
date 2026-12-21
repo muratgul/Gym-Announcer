@@ -6,6 +6,8 @@ using System.Text;
 using GymAnnouncer.Core.Interfaces;
 using GymAnnouncer.Infrastructure.Storage;
 using Microsoft.Extensions.Logging;
+using NAudio.Wave;
+using NAudio.Wave.SampleProviders;
 using WinRtSynth = Windows.Media.SpeechSynthesis.SpeechSynthesizer;
 
 namespace GymAnnouncer.Infrastructure.Audio;
@@ -75,7 +77,8 @@ public sealed class TtsService : ITtsService
         // 1. Try Edge Neural Turkish TTS (with offline disk cache) when no specific local Windows voice is selected
         if (wantsNeural)
         {
-            var mp3Path = Path.ChangeExtension(outputPath, ".mp3");
+            var wavOutPath = Path.ChangeExtension(outputPath, ".wav");
+            var mp3TempPath = Path.ChangeExtension(outputPath, ".raw.mp3");
             var edgeVoice = string.IsNullOrWhiteSpace(voiceName)
                 ? "tr-TR-EmelNeural"
                 : voiceName.Split(' ')[0];
@@ -83,9 +86,9 @@ public sealed class TtsService : ITtsService
 
             if (File.Exists(cacheFile) && new FileInfo(cacheFile).Length > 0)
             {
-                File.Copy(cacheFile, mp3Path, overwrite: true);
+                File.Copy(cacheFile, wavOutPath, overwrite: true);
                 _logger.LogInformation("TTS served from offline cache: {Voice}", edgeVoice);
-                return mp3Path;
+                return wavOutPath;
             }
 
             try
@@ -93,15 +96,21 @@ public sealed class TtsService : ITtsService
                 using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 timeoutCts.CancelAfter(TimeSpan.FromSeconds(6));
 
-                if (await TrySynthesizeEdgeNeuralAsync(text, mp3Path, edgeVoice, rate, timeoutCts.Token))
+                if (await TrySynthesizeEdgeNeuralAsync(text, mp3TempPath, edgeVoice, rate, timeoutCts.Token))
                 {
-                    try { File.Copy(mp3Path, cacheFile, overwrite: true); } catch { /* ignore cache write */ }
+                    var finalized = FinalizeTtsAudioToWav(mp3TempPath, wavOutPath);
+                    if (!string.Equals(finalized, mp3TempPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        try { File.Delete(mp3TempPath); } catch { /* ignore */ }
+                    }
+                    try { File.Copy(finalized, cacheFile, overwrite: true); } catch { /* ignore cache write */ }
                     _logger.LogInformation("TTS synthesized with Edge Neural voice: {Voice}", edgeVoice);
-                    return mp3Path;
+                    return finalized;
                 }
             }
             catch (Exception ex)
             {
+                try { File.Delete(mp3TempPath); } catch { /* ignore */ }
                 _logger.LogWarning(ex, "Edge Neural TTS unavailable; falling back to offline Windows TTS.");
             }
         }
@@ -109,11 +118,17 @@ public sealed class TtsService : ITtsService
         // 2. Offline Windows WinRT OneCore voice
         try
         {
+            var rawWavPath = Path.ChangeExtension(outputPath, ".raw.wav");
             var wavPath = Path.ChangeExtension(outputPath, ".wav");
-            if (await TrySynthesizeWinRtAsync(text, wavPath, voiceName, rate))
+            if (await TrySynthesizeWinRtAsync(text, rawWavPath, voiceName, rate))
             {
+                var finalized = FinalizeTtsAudioToWav(rawWavPath, wavPath);
+                if (!string.Equals(finalized, rawWavPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    try { File.Delete(rawWavPath); } catch { /* ignore */ }
+                }
                 _logger.LogInformation("TTS synthesized with WinRT voice (requested: {Voice})", voiceName ?? "default");
-                return wavPath;
+                return finalized;
             }
         }
         catch (Exception ex)
@@ -123,14 +138,178 @@ public sealed class TtsService : ITtsService
 
         // 3. Final fallback to SAPI5
         _logger.LogInformation("TTS synthesizing with SAPI5 fallback (requested: {Voice})", voiceName ?? "default");
-        return await Task.Run(() => SynthesizeSapi(text, outputPath, voiceName, rate), cancellationToken);
+        return await Task.Run(() =>
+        {
+            var rawSapiPath = Path.ChangeExtension(outputPath, ".raw.wav");
+            var wavPath = Path.ChangeExtension(outputPath, ".wav");
+            var actual = SynthesizeSapi(text, rawSapiPath, voiceName, rate);
+            var finalized = FinalizeTtsAudioToWav(actual, wavPath);
+            if (!string.Equals(finalized, actual, StringComparison.OrdinalIgnoreCase))
+            {
+                try { File.Delete(actual); } catch { /* ignore */ }
+            }
+            return finalized;
+        }, cancellationToken);
     }
 
     private static string GetCacheFilePath(string text, string voice, int rate)
     {
-        var key = $"{voice}|{rate}|{text.Trim()}";
+        var key = $"v3|{voice}|{rate}|{text.Trim()}";
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(key)));
-        return Path.Combine(AppPaths.TtsCacheDirectory, $"{hash}.mp3");
+        return Path.Combine(AppPaths.TtsCacheDirectory, $"{hash}.wav");
+    }
+
+    /// <summary>
+    /// Converts raw TTS output (24kHz mono MP3 or WinRT/SAPI5 WAV) into a clean 48kHz stereo 16-bit PCM WAV
+    /// with resampler tail flush, 220ms leading silence, micro click-guard ramps, and 250ms trailing silence
+    /// so playback never clips initial consonants or feeds truncated/corrupted frames into audio effects.
+    /// </summary>
+    private string FinalizeTtsAudioToWav(string sourcePath, string targetWavPath)
+    {
+        const int targetRate = 48000;
+        const int targetChannels = 2;
+
+        try
+        {
+            WaveStream? waveStream = null;
+            ISampleProvider sampleProvider;
+            if (string.Equals(Path.GetExtension(sourcePath), ".mp3", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    var mfr = new MediaFoundationReader(sourcePath);
+                    waveStream = mfr;
+                    sampleProvider = mfr.ToSampleProvider();
+                }
+                catch
+                {
+                    var afr = new AudioFileReader(sourcePath);
+                    waveStream = afr;
+                    sampleProvider = afr;
+                }
+            }
+            else
+            {
+                var afr = new AudioFileReader(sourcePath);
+                waveStream = afr;
+                sampleProvider = afr;
+            }
+
+            using (waveStream)
+            {
+                // Pad 50ms of zeros BEFORE WdlResamplingSampleProvider so the sinc filter flushes 100% of final speech frames
+                sampleProvider = new ResamplerFlushPadSampleProvider(sampleProvider, TimeSpan.FromMilliseconds(50));
+
+                if (sampleProvider.WaveFormat.SampleRate != targetRate)
+                    sampleProvider = new WdlResamplingSampleProvider(sampleProvider, targetRate);
+
+                if (sampleProvider.WaveFormat.Channels == 1)
+                    sampleProvider = new MonoToStereoSampleProvider(sampleProvider);
+                else if (sampleProvider.WaveFormat.Channels > 2)
+                    sampleProvider = new StereoToMonoSampleProvider(sampleProvider);
+
+                var samples = new List<float>(targetRate * targetChannels * 4);
+                var buf = new float[targetRate * targetChannels];
+                int read;
+                while ((read = sampleProvider.Read(buf, 0, buf.Length)) > 0)
+                {
+                    for (int i = 0; i < read; i++)
+                        samples.Add(buf[i]);
+                }
+
+                if (samples.Count == 0)
+                    return sourcePath;
+
+                // Ultra-short 2.5ms DC click-guard ramp ONLY if first frame starts non-zero, preserving 100% of initial consonants
+                if (Math.Abs(samples[0]) > 0.0005f || (samples.Count > 1 && Math.Abs(samples[1]) > 0.0005f))
+                {
+                    int fadeInFrames = Math.Min(samples.Count / targetChannels, (int)(targetRate * 0.0025));
+                    for (int f = 0; f < fadeInFrames; f++)
+                    {
+                        float g = (float)f / fadeInFrames;
+                        for (int c = 0; c < targetChannels; c++)
+                            samples[f * targetChannels + c] *= g;
+                    }
+                }
+
+                // Gentle 10ms fade-out on the flushed tail end to guarantee zero DC offset into trailing silence
+                int totalFrames = samples.Count / targetChannels;
+                int fadeOutFrames = Math.Min(totalFrames, (int)(targetRate * 0.010));
+                int fadeOutStartFrame = totalFrames - fadeOutFrames;
+                for (int f = 0; f < fadeOutFrames; f++)
+                {
+                    float g = 1f - (float)f / fadeOutFrames;
+                    int baseIdx = (fadeOutStartFrame + f) * targetChannels;
+                    for (int c = 0; c < targetChannels; c++)
+                        samples[baseIdx + c] *= g;
+                }
+
+                int leadSilenceSamples = (int)(targetRate * 0.220) * targetChannels;
+                int trailSilenceSamples = (int)(targetRate * 0.250) * targetChannels;
+
+                var outFormat = new WaveFormat(targetRate, 16, targetChannels);
+                using var writer = new WaveFileWriter(targetWavPath, outFormat);
+
+                var silenceBuf = new float[Math.Max(leadSilenceSamples, trailSilenceSamples)];
+                writer.WriteSamples(silenceBuf, 0, leadSilenceSamples);
+
+                var arr = samples.ToArray();
+                for (int i = 0; i < arr.Length; i++)
+                {
+                    if (float.IsNaN(arr[i]) || float.IsInfinity(arr[i]))
+                        arr[i] = 0f;
+                    else
+                        arr[i] = Math.Clamp(arr[i], -0.97f, 0.97f);
+                }
+                writer.WriteSamples(arr, 0, arr.Length);
+                writer.WriteSamples(silenceBuf, 0, trailSilenceSamples);
+            }
+
+            return targetWavPath;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "TTS WAV finalization failed; using raw synthesized file.");
+            return sourcePath;
+        }
+    }
+
+    private sealed class ResamplerFlushPadSampleProvider : ISampleProvider
+    {
+        private readonly ISampleProvider _source;
+        private int _padSamplesRemaining;
+        private bool _sourceEnded;
+
+        public WaveFormat WaveFormat => _source.WaveFormat;
+
+        public ResamplerFlushPadSampleProvider(ISampleProvider source, TimeSpan padDuration)
+        {
+            _source = source;
+            int frames = Math.Max(0, (int)(source.WaveFormat.SampleRate * padDuration.TotalSeconds));
+            _padSamplesRemaining = frames * Math.Max(1, source.WaveFormat.Channels);
+        }
+
+        public int Read(float[] buffer, int offset, int count)
+        {
+            int read = 0;
+            if (!_sourceEnded)
+            {
+                read = _source.Read(buffer, offset, count);
+                if (read == 0)
+                    _sourceEnded = true;
+            }
+
+            if (_sourceEnded && _padSamplesRemaining > 0 && read < count)
+            {
+                int pad = Math.Min(count - read, _padSamplesRemaining);
+                for (int i = 0; i < pad; i++)
+                    buffer[offset + read + i] = 0f;
+                _padSamplesRemaining -= pad;
+                read += pad;
+            }
+
+            return read;
+        }
     }
 
     private static async Task<bool> TrySynthesizeEdgeNeuralAsync(

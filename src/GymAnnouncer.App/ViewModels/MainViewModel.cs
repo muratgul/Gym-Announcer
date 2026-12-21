@@ -118,18 +118,21 @@ public sealed partial class MainViewModel : ObservableObject
             _trayService.ShowInfo($"Grup Dersi: {cls.ClassName}", $"{studioPart}{cls.RemindMinutesBefore} dakika sonra başlıyor.");
 
             var audioPath = cls.CustomAudioPath;
+            bool isTts = false;
             if (string.IsNullOrWhiteSpace(audioPath) || !System.IO.File.Exists(audioPath))
             {
                 var text = $"Sayın üyelerimiz, {cls.ClassName} dersimiz {studioPart}{cls.RemindMinutesBefore} dakika sonra başlayacaktır.";
                 var wav = System.IO.Path.Combine(GymAnnouncer.Infrastructure.Storage.AppPaths.AudioLibraryDirectory, $"class_{cls.Id:N}.wav");
                 audioPath = await _ttsService.SynthesizeToWavAsync(text, wav, _settings.TtsVoiceName, _settings.TtsRate);
+                isTts = true;
             }
 
             await _duckingEngine.EnqueueAsync(new AnnouncementRequest
             {
                 RuleName = $"Ders: {cls.ClassName}",
                 FilePath = audioPath,
-                Priority = 5
+                Priority = 5,
+                IsTts = isTts
             }, _settings.GetActiveProfile().AudioSettings);
         }
         catch { /* ignore */ }

@@ -375,13 +375,14 @@ public sealed partial class DashboardViewModel : ObservableObject, IDisposable
     private async Task SpeakTtsInternalAsync(string text, string ruleName)
     {
         var resolved = TtsTemplateResolver.Resolve(text, _settings, DateTimeOffset.Now);
-        var wavPath = Path.Combine(AppPaths.AudioLibraryDirectory, $"quick_tts_{DateTime.Now:yyyyMMdd_HHmmss}.wav");
+        var wavPath = Path.Combine(AppPaths.AudioLibraryDirectory, $"quick_tts_{DateTime.Now:yyyyMMdd_HHmmss}_{Guid.NewGuid().ToString("N")[..6]}.wav");
         var actualPath = await _ttsService.SynthesizeToWavAsync(resolved, wavPath, voiceName: _settings.TtsVoiceName, rate: _settings.TtsRate);
         await _duckingEngine.EnqueueAsync(new AnnouncementRequest
         {
             RuleName = ruleName,
             FilePath = actualPath,
-            IsManual = true
+            IsManual = true,
+            IsTts = true
         }, _settings.GetActiveProfile().AudioSettings);
     }
 

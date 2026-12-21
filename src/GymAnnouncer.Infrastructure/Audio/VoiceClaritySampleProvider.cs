@@ -34,7 +34,7 @@ public sealed class VoiceClaritySampleProvider : ISampleProvider
             ];
         }
 
-        _attackCoeff = MathF.Exp(-1f / (0.005f * sampleRate));
+        _attackCoeff = MathF.Exp(-1f / (0.002f * sampleRate));
         _releaseCoeff = MathF.Exp(-1f / (0.090f * sampleRate));
     }
 
@@ -43,9 +43,9 @@ public sealed class VoiceClaritySampleProvider : ISampleProvider
         int read = _source.Read(buffer, offset, count);
         if (read <= 0) return read;
 
-        const float threshold = 0.25f;
+        const float threshold = 0.26f;
         const float ratio = 3.2f;
-        const float makeupGain = 1.25f;
+        const float makeupGain = 1.18f;
 
         int frames = read / _channels;
         for (int f = 0; f < frames; f++)
@@ -55,16 +55,23 @@ public sealed class VoiceClaritySampleProvider : ISampleProvider
             for (int c = 0; c < _channels; c++)
             {
                 float s = buffer[frameBase + c];
+                if (float.IsNaN(s) || float.IsInfinity(s) || MathF.Abs(s) < 1e-20f)
+                    s = 0f;
+
                 var flt = _filters[c];
                 s = flt[0].Transform(s);
                 s = flt[1].Transform(s);
+                if (float.IsNaN(s) || float.IsInfinity(s))
+                    s = 0f;
+
                 buffer[frameBase + c] = s;
-                float abs = Math.Abs(s);
+                float abs = MathF.Abs(s);
                 if (abs > peak) peak = abs;
             }
 
             float coeff = peak > _envelope ? _attackCoeff : _releaseCoeff;
             _envelope = coeff * _envelope + (1f - coeff) * peak;
+            if (_envelope < 1e-20f) _envelope = 0f;
 
             float gain = 1f;
             if (_envelope > threshold)
@@ -77,13 +84,26 @@ public sealed class VoiceClaritySampleProvider : ISampleProvider
             float totalGain = gain * makeupGain;
             for (int c = 0; c < _channels; c++)
             {
-                float outSample = buffer[frameBase + c] * totalGain;
-                if (float.IsNaN(outSample) || float.IsInfinity(outSample))
-                    outSample = 0f;
-                buffer[frameBase + c] = Math.Clamp(outSample, -0.98f, 0.98f);
+                buffer[frameBase + c] = SoftLimit(buffer[frameBase + c] * totalGain);
             }
         }
 
         return read;
+    }
+
+    private static float SoftLimit(float x)
+    {
+        if (float.IsNaN(x) || float.IsInfinity(x))
+            return 0f;
+
+        const float threshold = 0.82f;
+        const float ceiling = 0.96f;
+        const float headroom = ceiling - threshold;
+
+        if (x > threshold)
+            return threshold + headroom * MathF.Tanh((x - threshold) / headroom);
+        if (x < -threshold)
+            return -threshold - headroom * MathF.Tanh((-x - threshold) / headroom);
+        return x;
     }
 }
