@@ -67,6 +67,7 @@ public sealed class AnnouncementRequest
     public bool? PauseMediaOverride { get; init; }
     public string? AmbientBedPath { get; init; }
     public int AmbientBedVolumePercent { get; init; } = 15;
+    public bool DisableAmbientBed { get; init; }
     public bool IsEmergency { get; init; }
     public string? SecondaryFilePath { get; init; }
     public bool IsManual { get; init; }

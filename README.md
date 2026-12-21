@@ -40,7 +40,7 @@ GymAnnouncer, spor salonlarında gün boyu çalan arka plan müziğini (Spotify,
   - **Kural Bazlı Efekt Seçimi (Override)** ile farklı anons kurallarına özel efekt atama.
   - **Konuşma Netleştirme (Kompresör)**: 85 Hz yüksek geçiren filtre, konuşma EQ'su ve dinamik kompresör ile anonsların müzik altında kaybolmasını önleme.
   - **Uygulama İçi Ses Kayıt Stüdyosu**: Mikrofondan doğrudan `.wav` kaydı alıp kurala veya kütüphaneye ekleme.
-  - **TTS Fon Müziği (Ambient Bed)**: TTS anonsları okunurken arkada kısık seviyede fon müziği miksleme.
+  - **TTS Fon Müziği (Ambient Bed)**: Anonslar okunurken/çalınırken arkada kısık seviyede fon müziği miksleme; **anons kuralına özel fon müziği dosyası, seviyesi ve kapatma seçeneği** ve fon müziği anonstan uzunsa anons bittiğinde otomatik durma.
   - **Dahili Jingle Paketi**: Tek tıkla seçilebilen 4 hazır giriş/çıkış sesi (*Havalimanı/AVM Chime*, *Spor Salonu Gong*, *Yumuşak Bildirim*, *Dikkat Çift Bip*).
 - **Esnek Zamanlama, Grup Dersleri & HIIT Zamanlayıcı**:
   - Aralıklı (saate hizalı, başlangıçtan veya son anonstan itibaren), belirli saatler ve tek seferlik kurallar.
@@ -91,7 +91,7 @@ GymAnnouncer is a modern **Windows 10/11 (.NET 8 / WPF)** desktop application de
   - **Multi-Zone Audio Output** to broadcast simultaneously across multiple output devices, plus **Time-of-Day Volume Curve** for peak hours.
 - **Real-Time Audio Effects, Recording & Voice Clarity**:
   - **Echo**, **Hall (Reverb)**, **Megaphone**, and **Radio** DSP effects with per-rule overrides, 85 Hz Voice Clarity compressor, and **Built-In Jingle Pack**.
-  - **In-App Voice Recording Studio** to record `.wav` clips directly from your microphone, plus **TTS Ambient Bed** mixing.
+  - **In-App Voice Recording Studio** to record `.wav` clips directly from your microphone, plus **TTS & Per-Announcement Ambient Bed** mixing (with per-rule file/volume/disable settings and automatic cutoff when the announcement ends).
 - **Resilient Scheduling, Group Classes & HIIT Timer**:
   - Interval, specific times, and one-time schedules with jitter, active windows, campaign dates, priority queue, and **`.ics` holiday/class calendar import**.
   - **Group Class & Studio Reminders** with one-click **`▶ Test`** and **HIIT / Interval Workout Timer** with mouse-wheel & `+/-` controls.

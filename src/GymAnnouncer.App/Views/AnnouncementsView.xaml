@@ -499,6 +499,24 @@
                                          Style="{StaticResource iOSTextBox}"
                                          ToolTip="Ana anonstan hemen sonra okunacak İngilizce metin" />
                             </DockPanel>
+
+                            <TextBlock Text="Fon Müziği (Bu Anonsa Özel)" Style="{StaticResource iOSSectionHeader}" Margin="0,12,0,4" />
+                            <CheckBox Content="Bu anonsta fon müziğini kapat (genel ayarı da yoksay)"
+                                      IsChecked="{Binding DisableAmbientBed}"
+                                      Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6" />
+                            <DockPanel Margin="0,0,0,6">
+                                <Button Content="✕" Command="{Binding ClearAmbientBedCommand}" Style="{StaticResource iOSSecondaryButton}"
+                                        DockPanel.Dock="Right" Padding="8,5" Margin="6,0,0,0" ToolTip="Özel fon müziğini kaldır (genel ayara dön)"
+                                        Visibility="{Binding AmbientBedPath, Converter={StaticResource NullToVis}}" />
+                                <Button Content="Seç..." Command="{Binding BrowseAmbientBedCommand}" Style="{StaticResource iOSSecondaryButton}" DockPanel.Dock="Right" />
+                                <Border Background="{DynamicResource SecondarySurfaceBrush}" CornerRadius="9" Padding="10,7" Margin="0,0,8,0">
+                                    <TextBlock Text="{Binding AmbientBedDisplay}" ToolTip="{Binding AmbientBedPath}" Style="{StaticResource iOSCaptionText}" VerticalAlignment="Center" />
+                                </Border>
+                            </DockPanel>
+                            <DockPanel Margin="0,0,0,4">
+                                <TextBlock Text="{Binding AmbientBedVolumePercent, StringFormat=Fon Seviyesi: {0}%}" Style="{StaticResource iOSCaptionText}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="8,0,0,0" />
+                                <Slider Minimum="0" Maximum="50" Value="{Binding AmbientBedVolumePercent}" />
+                            </DockPanel>
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>

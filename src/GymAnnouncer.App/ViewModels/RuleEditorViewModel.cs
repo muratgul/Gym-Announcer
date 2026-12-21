@@ -83,6 +83,9 @@ public sealed partial class RuleEditorViewModel : ObservableObject
     [ObservableProperty] private string _postJinglePath = string.Empty;
     [ObservableProperty] private string _secondaryAudioPath = string.Empty;
     [ObservableProperty] private string _secondaryTtsText = string.Empty;
+    [ObservableProperty] private string _ambientBedPath = string.Empty;
+    [ObservableProperty] private int _ambientBedVolumePercent = 15;
+    [ObservableProperty] private bool _disableAmbientBed;
     [ObservableProperty] private BuiltInJinglePreset? _selectedPreJinglePreset;
     [ObservableProperty] private BuiltInJinglePreset? _selectedPostJinglePreset;
 
@@ -101,6 +104,11 @@ public sealed partial class RuleEditorViewModel : ObservableObject
     public string PreJingleDisplay => string.IsNullOrWhiteSpace(PreJinglePath) ? "Ön jingle seçilmedi" : Path.GetFileName(PreJinglePath);
     public string PostJingleDisplay => string.IsNullOrWhiteSpace(PostJinglePath) ? "Son jingle seçilmedi" : Path.GetFileName(PostJinglePath);
     public string SecondaryAudioDisplay => string.IsNullOrWhiteSpace(SecondaryAudioPath) ? "İkinci dil / ek ses yok" : Path.GetFileName(SecondaryAudioPath);
+    public string AmbientBedDisplay => DisableAmbientBed
+        ? "Bu anons için fon müziği kapalı"
+        : string.IsNullOrWhiteSpace(AmbientBedPath)
+            ? "Genel ayar (varsayılan)"
+            : Path.GetFileName(AmbientBedPath);
 
     [ObservableProperty] private string _liveSummary = string.Empty;
     [ObservableProperty] private string _ttsInputText = string.Empty;
@@ -174,6 +182,9 @@ public sealed partial class RuleEditorViewModel : ObservableObject
         PreJinglePath = rule.PreJinglePath ?? string.Empty;
         PostJinglePath = rule.PostJinglePath ?? string.Empty;
         SecondaryAudioPath = rule.SecondaryAudioPath ?? string.Empty;
+        AmbientBedPath = rule.AmbientBedPath ?? string.Empty;
+        AmbientBedVolumePercent = Math.Clamp(rule.AmbientBedVolumePercent, 0, 50);
+        DisableAmbientBed = rule.DisableAmbientBed;
 
         PropertyChanged += (_, e) =>
         {
@@ -307,7 +318,10 @@ public sealed partial class RuleEditorViewModel : ObservableObject
             EffectOverride = EffectOverride,
             PreJinglePath = string.IsNullOrWhiteSpace(PreJinglePath) ? null : PreJinglePath.Trim(),
             PostJinglePath = string.IsNullOrWhiteSpace(PostJinglePath) ? null : PostJinglePath.Trim(),
-            SecondaryAudioPath = string.IsNullOrWhiteSpace(SecondaryAudioPath) ? null : SecondaryAudioPath.Trim()
+            SecondaryAudioPath = string.IsNullOrWhiteSpace(SecondaryAudioPath) ? null : SecondaryAudioPath.Trim(),
+            AmbientBedPath = string.IsNullOrWhiteSpace(AmbientBedPath) ? null : AmbientBedPath.Trim(),
+            AmbientBedVolumePercent = Math.Clamp(AmbientBedVolumePercent, 0, 50),
+            DisableAmbientBed = DisableAmbientBed
         };
     }
 
@@ -383,13 +397,18 @@ public sealed partial class RuleEditorViewModel : ObservableObject
         var first = AudioPaths[0].FullPath;
         if (File.Exists(first))
         {
-            await _audioPlayer.PlayAsync(first, 0.85f, null, false, null, CancellationToken.None);
+            var bedPath = DisableAmbientBed || string.IsNullOrWhiteSpace(AmbientBedPath) ? null : AmbientBedPath;
+            var bedVol = Math.Clamp(AmbientBedVolumePercent / 100f, 0f, 0.5f);
+            await _audioPlayer.PlayAsync(first, 0.85f, null, false, null, CancellationToken.None,
+                ambientBedPath: bedPath, ambientBedVolume01: bedVol);
         }
     }
 
     partial void OnPreJinglePathChanged(string value) => OnPropertyChanged(nameof(PreJingleDisplay));
     partial void OnPostJinglePathChanged(string value) => OnPropertyChanged(nameof(PostJingleDisplay));
     partial void OnSecondaryAudioPathChanged(string value) => OnPropertyChanged(nameof(SecondaryAudioDisplay));
+    partial void OnAmbientBedPathChanged(string value) => OnPropertyChanged(nameof(AmbientBedDisplay));
+    partial void OnDisableAmbientBedChanged(bool value) => OnPropertyChanged(nameof(AmbientBedDisplay));
 
     partial void OnSelectedPreJinglePresetChanged(BuiltInJinglePreset? value)
     {
@@ -467,6 +486,23 @@ public sealed partial class RuleEditorViewModel : ObservableObject
 
     [RelayCommand]
     private void ClearPostJingle() => PostJinglePath = string.Empty;
+
+    [RelayCommand]
+    private void BrowseAmbientBed()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Filter = "Ses Dosyaları|*.mp3;*.wav;*.ogg;*.m4a;*.wma;*.aac;*.flac|Tüm Dosyalar|*.*"
+        };
+        if (dlg.ShowDialog() == true)
+        {
+            AmbientBedPath = dlg.FileName;
+            DisableAmbientBed = false;
+        }
+    }
+
+    [RelayCommand]
+    private void ClearAmbientBed() => AmbientBedPath = string.Empty;
 
     [RelayCommand]
     private void Save()

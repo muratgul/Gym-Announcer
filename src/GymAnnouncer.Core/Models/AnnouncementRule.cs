@@ -53,4 +53,7 @@ public sealed class AnnouncementRule
     public string? PreJinglePath { get; set; }
     public string? PostJinglePath { get; set; }
     public string? SecondaryAudioPath { get; set; }
+    public string? AmbientBedPath { get; set; }
+    public int AmbientBedVolumePercent { get; set; } = 15;
+    public bool DisableAmbientBed { get; set; }
 }

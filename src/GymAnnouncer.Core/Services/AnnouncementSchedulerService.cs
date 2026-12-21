@@ -155,6 +155,9 @@ public sealed class AnnouncementSchedulerService : IDisposable
             EffectOverride = rule.EffectOverride,
             OutputDeviceOverride = rule.OutputDeviceOverride,
             PauseMediaOverride = rule.PauseMediaOverride,
+            AmbientBedPath = rule.AmbientBedPath,
+            AmbientBedVolumePercent = rule.AmbientBedVolumePercent,
+            DisableAmbientBed = rule.DisableAmbientBed,
             SecondaryFilePath = rule.SecondaryAudioPath,
             IsManual = true
         };
@@ -446,6 +449,9 @@ public sealed class AnnouncementSchedulerService : IDisposable
             EffectOverride = rule.EffectOverride,
             OutputDeviceOverride = rule.OutputDeviceOverride,
             PauseMediaOverride = rule.PauseMediaOverride,
+            AmbientBedPath = rule.AmbientBedPath,
+            AmbientBedVolumePercent = rule.AmbientBedVolumePercent,
+            DisableAmbientBed = rule.DisableAmbientBed,
             SecondaryFilePath = rule.SecondaryAudioPath,
             IsManual = false
         };

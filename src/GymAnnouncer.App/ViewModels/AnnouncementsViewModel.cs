@@ -154,6 +154,8 @@ public sealed partial class AnnouncementsViewModel : ObservableObject
                 AudioHealthIssues.Add($"'{rule.Name}': Son jingle bulunamadı ({Path.GetFileName(rule.PostJinglePath)}).");
             if (!string.IsNullOrWhiteSpace(rule.SecondaryAudioPath) && !File.Exists(rule.SecondaryAudioPath))
                 AudioHealthIssues.Add($"'{rule.Name}': İkinci dil dosyası bulunamadı ({Path.GetFileName(rule.SecondaryAudioPath)}).");
+            if (!rule.DisableAmbientBed && !string.IsNullOrWhiteSpace(rule.AmbientBedPath) && !File.Exists(rule.AmbientBedPath))
+                AudioHealthIssues.Add($"'{rule.Name}': Fon müziği bulunamadı ({Path.GetFileName(rule.AmbientBedPath)}).");
         }
         HasHealthIssues = AudioHealthIssues.Count > 0;
     }
@@ -282,7 +284,14 @@ public sealed partial class AnnouncementsViewModel : ObservableObject
                 EchoFeedbackPercent = baseEffects.EchoFeedbackPercent
             }
             : baseEffects;
-        await _playerService.PlayAsync(path, 0.85f, audio.OutputDeviceId, false, null, CancellationToken.None, false, effectiveEffects, audio.VoiceClarityEnabled);
+        var bedPath = item.Rule.DisableAmbientBed
+            ? null
+            : (!string.IsNullOrWhiteSpace(item.Rule.AmbientBedPath) ? item.Rule.AmbientBedPath : audio.TtsAmbientBedPath);
+        var bedVol = item.Rule.DisableAmbientBed
+            ? 0f
+            : Math.Clamp((!string.IsNullOrWhiteSpace(item.Rule.AmbientBedPath) ? item.Rule.AmbientBedVolumePercent : audio.TtsAmbientBedVolumePercent) / 100f, 0f, 1f);
+        await _playerService.PlayAsync(path, 0.85f, audio.OutputDeviceId, false, null, CancellationToken.None, false, effectiveEffects, audio.VoiceClarityEnabled,
+            ambientBedPath: bedPath, ambientBedVolume01: bedVol);
     }
 
     [RelayCommand]
@@ -315,8 +324,15 @@ public sealed partial class AnnouncementsViewModel : ObservableObject
             Priority = src.Priority,
             VolumeOverride = src.VolumeOverride,
             DuckLevelOverride = src.DuckLevelOverride,
+            EffectOverride = src.EffectOverride,
+            OutputDeviceOverride = src.OutputDeviceOverride,
+            PauseMediaOverride = src.PauseMediaOverride,
             PreJinglePath = src.PreJinglePath,
-            PostJinglePath = src.PostJinglePath
+            PostJinglePath = src.PostJinglePath,
+            SecondaryAudioPath = src.SecondaryAudioPath,
+            AmbientBedPath = src.AmbientBedPath,
+            AmbientBedVolumePercent = src.AmbientBedVolumePercent,
+            DisableAmbientBed = src.DisableAmbientBed
         };
         profile.Rules.Add(clone);
         await SaveAndSyncAsync();

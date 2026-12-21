@@ -154,8 +154,7 @@ public sealed class AudioPlayerService : IAudioPlayerService
                         : new StereoToMonoSampleProvider(bedProvider);
                 }
                 var bedVol = new VolumeSampleProvider(bedProvider) { Volume = Math.Clamp(ambientBedVolume01, 0f, 0.5f) };
-                var mixer = new MixingSampleProvider(new[] { mainVolProvider, bedVol }) { ReadFully = false };
-                mainVolProvider = mixer;
+                mainVolProvider = new PrimaryBoundedMixSampleProvider(mainVolProvider, bedVol);
             }
             catch (Exception ex)
             {

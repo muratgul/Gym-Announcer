@@ -526,8 +526,12 @@ public sealed class DuckingEngine : IDisposable
         var secondaryDevices = string.IsNullOrWhiteSpace(item.OutputDeviceOverride)
             ? settings.SecondaryOutputDeviceIds
             : null;
-        var ambientBedPath = !string.IsNullOrWhiteSpace(item.AmbientBedPath) ? item.AmbientBedPath : settings.TtsAmbientBedPath;
-        var ambientBedVol01 = Math.Clamp((!string.IsNullOrWhiteSpace(item.AmbientBedPath) ? item.AmbientBedVolumePercent : settings.TtsAmbientBedVolumePercent) / 100f, 0f, 1f);
+        var ambientBedPath = item.DisableAmbientBed
+            ? null
+            : (!string.IsNullOrWhiteSpace(item.AmbientBedPath) ? item.AmbientBedPath : settings.TtsAmbientBedPath);
+        var ambientBedVol01 = item.DisableAmbientBed
+            ? 0f
+            : Math.Clamp((!string.IsNullOrWhiteSpace(item.AmbientBedPath) ? item.AmbientBedVolumePercent : settings.TtsAmbientBedVolumePercent) / 100f, 0f, 1f);
         var startedAt = _clock.UtcNow;
 
         try
